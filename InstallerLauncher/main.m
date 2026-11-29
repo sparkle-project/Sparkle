@@ -45,7 +45,15 @@
     newConnection.exportedInterface = [NSXPCInterface interfaceWithProtocol:@protocol(SUInstallerLauncherProtocol)];
     
     // Next, set the object that the connection exports. All messages sent on the connection to this service will be sent to the exported object to handle. The connection retains the exported object.
-    SUInstallerLauncher *exportedObject = [SUInstallerLauncher new];
+    
+    // Only apps that are sandboxed should be using the InstallerLauncher service.
+    // For apps that use this service, we want to enforce that sandboxed apps can only update themselves and not update
+    // arbitrary bundles. This will still allow sandboxed apps to contain helpers to update their bundle
+    // as long as the helper is self contained.
+    // An adhoc signed service may be used for development environments where the framework may be located beside the app.
+    // We will carve out an exception for that case.
+    BOOL isAdHocSigned = [SUCodeSigningVerifier mainExecutableIsAdHocSigned];
+    SUInstallerLauncher *exportedObject = [[SUInstallerLauncher alloc] initWithRestrictingHostBundleToContainingBundle:!isAdHocSigned];
     newConnection.exportedObject = exportedObject;
     
     // Resuming the connection allows the system to deliver more incoming messages.
