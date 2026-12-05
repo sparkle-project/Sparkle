@@ -44,6 +44,8 @@ SUHostDefinitionAttribute
 
 @property (nonatomic, readonly) BOOL hasUpdateSecurityPolicy;
 @property (nonatomic, readonly) BOOL requiresSignedAppcast;
+@property (nonatomic, readonly) BOOL requiresMLDSAArchiveSignature;
+@property (nonatomic, readonly, nullable) NSData *mlDsa65PublicKey;
 @property (nonatomic, readonly) BOOL requiresFeedBundleIdentifier;
 
 - (nullable id)objectForInfoDictionaryKey:(NSString *)key ofClass:(Class)aClass;

@@ -22,6 +22,7 @@
 #include <CommonCrypto/CommonDigest.h>
 #endif
 #import "ed25519.h"
+#import "SPUMLDSAVerifier.h"
 
 
 #include "AppKitPrevention.h"
@@ -86,9 +87,8 @@
 
 - (BOOL)verifyFileAtPath:(NSString *)path signatures:(SUSignatures *)signatures verifierInformation:(SPUVerifierInformation * _Nullable)verifierInformation error:(NSError * __autoreleasing *)error
 {
-    // Data is used only in the case where ed25519 signature is present
     NSData *data;
-    if (signatures.ed25519SignatureStatus != SUSigningInputStatusPresent) {
+    if (signatures.ed25519SignatureStatus != SUSigningInputStatusPresent && _pubKeys.mlDsa65PubKey == nil) {
         data = nil;
     } else {
         NSError *dataError = nil;
@@ -127,6 +127,18 @@
             *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUValidationError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"No signatures given to verify data for %@", fileKind] }];
         }
         return NO;
+    }
+
+    if (_pubKeys.mlDsa65PubKey != nil) {
+        NSData *key = _pubKeys.mlDsa65PubKey;
+        NSData *signature = signatures.mlDsa65Signature;
+        if (_pubKeys.ed25519PubKeyStatus != SUSigningInputStatusPresent ||
+            !SPUVerifySignature(SPUSignatureAlgorithmMLDSA65, signature.bytes, signature.length, data.bytes, data.length, key.bytes, key.length)) {
+            if (error != NULL) {
+                *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUValidationError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"The %@ requires valid EdDSA and ML-DSA-65 signatures.", fileKind] }];
+            }
+            return NO;
+        }
     }
 
     switch (_pubKeys.ed25519PubKeyStatus) {

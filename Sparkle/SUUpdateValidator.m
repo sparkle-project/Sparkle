@@ -15,6 +15,7 @@
 #import "SUSignatures.h"
 #import "SUErrors.h"
 #import "SPUVerifierInformation.h"
+#import "../Autoupdate/SPUMLDSAVerifier.h"
 
 
 #include "AppKitPrevention.h"
@@ -61,6 +62,11 @@
 {
     SUPublicKeys *publicKeys = _host.publicKeys;
     SUSignatures *signatures = _signatures;
+
+    // An opted-in app cannot bypass archive signatures through Developer ID.
+    if (publicKeys.mlDsa65PubKey != nil) {
+        fallbackOnCodeSigning = NO;
+    }
 
     NSError *dsaVerificationError = nil;
     if ([SUSignatureVerifier validatePath:_downloadPath withSignatures:signatures withPublicKeys:publicKeys verifierInformation:_verifierInformation error:&dsaVerificationError]) {
@@ -139,6 +145,17 @@
 
     NSURL *installSourceURL = [NSURL fileURLWithPath:installSource];
 
+    if (host.requiresMLDSAArchiveSignature && (!_prevalidatedSignature
+#if SPARKLE_BUILD_PACKAGE_SUPPORT
+                                                || (isPackage && !host.requiresSignedAppcast)
+#endif
+                                                )) {
+        if (error != NULL) {
+            *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUValidationError userInfo:@{ NSLocalizedDescriptionKey: @"ML-DSA requires verified archive signatures and a signed appcast for package updates." }];
+        }
+        return NO;
+    }
+
     if (!_prevalidatedSignature) {
 #if SPARKLE_BUILD_PACKAGE_SUPPORT
         // Check to see if we have a package or bundle to validate
@@ -178,6 +195,15 @@
         
         SUPublicKeys *publicKeys = host.publicKeys;
         SUPublicKeys *newPublicKeys = newHost.publicKeys;
+
+        if (host.requiresMLDSAArchiveSignature &&
+            (newHost.mlDsa65PublicKey.length != SPUMLDSA65PublicKeyLength || newPublicKeys.ed25519PubKeyStatus != SUSigningInputStatusPresent ||
+             (host.requiresSignedAppcast && !newHost.requiresSignedAppcast))) {
+            if (error != NULL) {
+                *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUValidationError userInfo:@{ NSLocalizedDescriptionKey: @"The application update must retain the installed app’s ML-DSA signing policy." }];
+            }
+            return NO;
+        }
         
         BOOL oldHasAnyDSAKey = NO;
         BOOL newHasAnyDSAKey = NO;

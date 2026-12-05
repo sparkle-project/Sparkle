@@ -139,10 +139,12 @@
         SUSignatureVerifier *signatureVerifier = [[SUSignatureVerifier alloc] initWithPublicKeys:_host.publicKeys];
         
         NSString *edSignatureBase64 = nil;
+        NSString *mlDsaSignatureBase64 = nil;
         uint64_t contentLength = 0;
-        verifiedAppcastData = SPUExtractAppcastContent(downloadedAppcastData, &edSignatureBase64, &contentLength);
+        verifiedAppcastData = SPUExtractAppcastContentWithSignatures(downloadedAppcastData, &edSignatureBase64, &mlDsaSignatureBase64, &contentLength);
         
         SUSignatures *signatures = [[SUSignatures alloc] initWithEd:edSignatureBase64
+                                                         mlDsa65:mlDsaSignatureBase64
 #if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
                                                                dsa:nil
 #endif
@@ -167,7 +169,7 @@
             NSTimeInterval failureExpirationInterval = (failureExpirationIntervalSetting == nil) ? DEFAULT_APPCAST_FAILURE_EXPIRATION_INTERVAL : failureExpirationIntervalSetting.doubleValue;
             
             BOOL canRecoverFromSigningValidationFailure;
-            if (initialFailedFeedSigningValidationDateKey == nil || fpclassify(failureExpirationInterval) == FP_ZERO) {
+            if (_host.requiresMLDSAArchiveSignature || initialFailedFeedSigningValidationDateKey == nil || fpclassify(failureExpirationInterval) == FP_ZERO) {
                 canRecoverFromSigningValidationFailure = NO;
             } else {
                 NSDate *firstFailedSigningValidationDate = [hostForFailedSigningValidationDate objectForUserDefaultsKey:initialFailedFeedSigningValidationDateKey ofClass:NSDate.class];
@@ -346,7 +348,7 @@
     SUAppcastItem *deltaItem = (regularItem != nil) ? [[self class] deltaUpdateFromAppcastItem:regularItem hostVersion:_host.version] : nil;
     
     BOOL supportsDeltaItem;
-    if (deltaItem == nil) {
+    if (deltaItem == nil || (_host.requiresMLDSAArchiveSignature && deltaItem.signatures.mlDsa65Signature == nil)) {
         supportsDeltaItem = NO;
     } else {
         // Delta updates are not supported when bundles are transferred over to some file systems like fat32 and exfat systems

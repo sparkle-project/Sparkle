@@ -140,6 +140,91 @@ class SUUpdateValidatorTest: XCTestCase {
         }
     }
 
+    func testMLDSAArchiveMigration() throws {
+        let testBundle = Bundle(for: SUUpdateValidatorTest.self)
+        // Signed with the seed-format example key in RFC 9881, Appendix C.1.2.1.
+        let fixtureDirectory = try XCTUnwrap(testBundle.resourceURL).appendingPathComponent("SUUpdateValidatorTest")
+        let publicKey = try Data(contentsOf: fixtureDirectory.appendingPathComponent("mldsa65.pub"))
+        let signature = try Data(contentsOf: fixtureDirectory.appendingPathComponent("mldsa65.sig"))
+        let edSignature = "EIawm2YkDZ2gBfkEMF2+1VuuTeXnCGZOdnMdVgPPvDZioq7bvDayXqKkIIzSjKMmeFdcFJOHdnba5ZV60+gPBw=="
+
+        func archiveSignatures(_ mlDsa: String?, includeEdSignature: Bool = true) throws -> SUSignatures {
+            let mlDsaAttribute = mlDsa.map { "sparkle:mlDsaSignature=\"\($0)\"" } ?? ""
+            let edAttribute = includeEdSignature ? "sparkle:edSignature=\"\(edSignature)\"" : ""
+            let appcastXML = """
+            <rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+              <channel>
+                <item>
+                  <sparkle:version>3.0</sparkle:version>
+                  <enclosure url="https://example.com/update.zip" \(edAttribute) \(mlDsaAttribute)/>
+                </item>
+              </channel>
+            </rss>
+            """
+            let comparator = SUStandardVersionComparator.default
+            let resolver = SPUAppcastItemStateResolver(hostVersion: "1.0", applicationVersionComparator: comparator, standardVersionComparator: comparator)
+            let appcast = try SUAppcast(xmlData: Data(appcastXML.utf8), relativeTo: nil, stateResolver: resolver, signingValidationStatus: .skipped)
+            let parsed = try XCTUnwrap(appcast.items.first?.signatures)
+            return try installerSignaturesForTesting(parsed)
+        }
+
+        let fm = FileManager.default
+        let updateDirectory = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try fm.createDirectory(at: updateDirectory, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: updateDirectory) }
+
+        let legacyBundle = bundle(.edOnly)
+        let candidate = updateDirectory.appendingPathComponent(legacyBundle.bundleURL.lastPathComponent)
+        try fm.copyItem(at: legacyBundle.bundleURL, to: candidate)
+        let infoURL = candidate.appendingPathComponent("Contents/Info.plist")
+        let originalInfo = try Data(contentsOf: infoURL)
+        var info = try XCTUnwrap(PropertyListSerialization.propertyList(from: originalInfo, format: nil) as? [String: Any])
+        info["SUPublicMLDSA65Key"] = publicKey.base64EncodedString()
+        try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0).write(to: infoURL)
+
+        let legacyHost = SUHost(bundle: legacyBundle)
+        let strictHost = SUHost(bundle: try XCTUnwrap(Bundle(url: candidate)))
+        let dualSignatures = try archiveSignatures(signature.base64EncodedString())
+        XCTAssertEqual(dualSignatures.mlDsa65Signature, signature)
+
+        func validator(_ host: SUHost, signatures: SUSignatures) -> SUUpdateValidator {
+            SUUpdateValidator(downloadPath: signedTestFilePath, signatures: signatures, host: host, verifierInformation: nil)
+        }
+
+        let legacyValidator = validator(legacyHost, signatures: dualSignatures)
+        XCTAssertNoThrow(try legacyValidator.validateDownloadPathWithFallback(onCodeSigning: false))
+        XCTAssertNoThrow(try legacyValidator.validate(withUpdateDirectory: updateDirectory.path))
+
+        let strictValidator = validator(strictHost, signatures: dualSignatures)
+        XCTAssertNoThrow(try strictValidator.validateDownloadPathWithFallback(onCodeSigning: false))
+        XCTAssertNoThrow(try strictValidator.validate(withUpdateDirectory: updateDirectory.path))
+
+        var alteredSignature = signature
+        alteredSignature[0] ^= 1
+        for rejectedSignature in [nil, "not base64", signature.dropLast().base64EncodedString(), alteredSignature.base64EncodedString()] {
+            let signatures = try archiveSignatures(rejectedSignature)
+            XCTAssertThrowsError(try validator(strictHost, signatures: signatures).validateDownloadPathWithFallback(onCodeSigning: true))
+        }
+
+        let mlDsaOnly = try archiveSignatures(signature.base64EncodedString(), includeEdSignature: false)
+        XCTAssertThrowsError(try validator(strictHost, signatures: mlDsaOnly).validateDownloadPathWithFallback(onCodeSigning: true))
+
+        // A valid signature may only install another application that retains the opt-in.
+        let replacementDirectory = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try fm.createDirectory(at: replacementDirectory, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: replacementDirectory) }
+        let replacement = replacementDirectory.appendingPathComponent(candidate.lastPathComponent)
+        try fm.copyItem(at: legacyBundle.bundleURL, to: replacement)
+        XCTAssertThrowsError(try strictValidator.validate(withUpdateDirectory: replacementDirectory.path))
+
+        info["SUPublicMLDSA65Key"] = true
+        try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+            .write(to: replacement.appendingPathComponent("Contents/Info.plist"))
+        let malformedHost = SUHost(bundle: try XCTUnwrap(Bundle(url: replacement)))
+        XCTAssertTrue(malformedHost.requiresMLDSAArchiveSignature)
+        XCTAssertThrowsError(try validator(malformedHost, signatures: dualSignatures).validateDownloadPathWithFallback(onCodeSigning: true))
+    }
+
     func testPostValidation(oldBundle oldBundleConfig: BundleConfig, newBundle newBundleConfig: BundleConfig, signatures signatureConfig: SignatureConfig, expectedResult: Bool, line: UInt = #line) {
         let oldBundle = self.bundle(oldBundleConfig)
         let host = SUHost(bundle: oldBundle)

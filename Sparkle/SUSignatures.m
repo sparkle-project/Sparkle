@@ -9,6 +9,7 @@
 #import "SUSignatures.h"
 #import <assert.h>
 #import "SULog.h"
+#import "../Autoupdate/SPUMLDSAVerifier.h"
 
 
 #include "AppKitPrevention.h"
@@ -19,6 +20,7 @@ static NSString *SUDSASignatureStatusKey = @"SUDSASignatureStatus";
 #endif
 static NSString *SUEDSignatureKey = @"SUEDSignature";
 static NSString *SUEDSignatureStatusKey = @"SUEDSignatureStatus";
+static NSString *SUMLDSA65SignatureKey = @"SUMLDSA65Signature";
 
 @implementation SUSignatures
 {
@@ -30,6 +32,7 @@ static NSString *SUEDSignatureStatusKey = @"SUEDSignatureStatus";
 @synthesize dsaSignatureStatus = _dsaSignatureStatus;
 #endif
 @synthesize ed25519SignatureStatus = _ed25519SignatureStatus;
+@synthesize mlDsa65Signature = _mlDsa65Signature;
 
 static SUSigningInputStatus decode(NSString *str, NSData * __strong *outData) {
     if (str == nil) {
@@ -50,8 +53,26 @@ static SUSigningInputStatus decode(NSString *str, NSData * __strong *outData) {
                        dsa:(NSString * _Nullable)maybeDsa
 #endif
 {
+    return [self initWithEd:maybeEd25519 mlDsa65:nil
+#if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
+                        dsa:maybeDsa
+#endif
+    ];
+}
+
+- (instancetype)initWithEd:(NSString * _Nullable)maybeEd25519
+                   mlDsa65:(NSString * _Nullable)maybeMLDSA65
+#if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
+                       dsa:(NSString * _Nullable)maybeDsa
+#endif
+{
     self = [super init];
     if (self) {
+        NSData *mlDsa65 = nil;
+        if (decode(maybeMLDSA65, &mlDsa65) == SUSigningInputStatusPresent && mlDsa65.length == SPUMLDSA65SignatureLength) {
+            _mlDsa65Signature = mlDsa65;
+        }
+
 #if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
         _dsaSignatureStatus = decode(maybeDsa, &_dsaSignature);
         if (_dsaSignatureStatus == SUSigningInputStatusInvalid) {
@@ -108,6 +129,14 @@ static BOOL decodeStatus(NSCoder *decoder, NSString *key, SUSigningInputStatus *
         }
 #endif
 
+        if ([decoder containsValueForKey:SUMLDSA65SignatureKey]) {
+            NSData *mlDsa65 = [decoder decodeObjectOfClass:NSData.class forKey:SUMLDSA65SignatureKey];
+            if (mlDsa65.length != SPUMLDSA65SignatureLength) {
+                return nil;
+            }
+            _mlDsa65Signature = mlDsa65;
+        }
+
         if (!decodeStatus(decoder, SUEDSignatureStatusKey, &_ed25519SignatureStatus)) {
             return nil;
         }
@@ -131,6 +160,9 @@ static BOOL decodeStatus(NSCoder *decoder, NSString *key, SUSigningInputStatus *
         [coder encodeObject:_dsaSignature forKey:SUDSASignatureKey];
     }
 #endif
+    if (_mlDsa65Signature != nil) {
+        [coder encodeObject:_mlDsa65Signature forKey:SUMLDSA65SignatureKey];
+    }
     [coder encodeInteger:_ed25519SignatureStatus forKey:SUEDSignatureStatusKey];
     if ([self ed25519Signature] != NULL) {
         NSData *edSignature = [NSData dataWithBytesNoCopy:&_ed25519_signature length:sizeof(_ed25519_signature) freeWhenDone:false];
@@ -151,13 +183,22 @@ static BOOL decodeStatus(NSCoder *decoder, NSString *key, SUSigningInputStatus *
 
 @synthesize dsaPubKey = _dsaPubKey;
 @synthesize ed25519PubKeyStatus = _ed25519PubKeyStatus;
+@synthesize mlDsa65PubKey = _mlDsa65PubKey;
 
 - (instancetype)initWithEd:(NSString * _Nullable)maybeEd25519
                        dsa:(NSString * _Nullable)maybeDsa
 {
+    return [self initWithEd:maybeEd25519 dsa:maybeDsa mlDsa65:nil];
+}
+
+- (instancetype)initWithEd:(NSString * _Nullable)maybeEd25519
+                       dsa:(NSString * _Nullable)maybeDsa
+                   mlDsa65:(NSData * _Nullable)maybeMLDSA65
+{
     self = [super init];
     if (self) {
         _dsaPubKey = maybeDsa;
+        _mlDsa65PubKey = [maybeMLDSA65 copy];
         if (maybeEd25519 != nil) {
             NSData *ed = nil;
             _ed25519PubKeyStatus = decode(maybeEd25519, &ed);

@@ -26,6 +26,7 @@
 #import "SPUUpdaterTimer.h"
 #import "SPUDownloadedUpdate.h"
 #import "SUSignatures.h"
+#import "../Autoupdate/SPUMLDSAVerifier.h"
 #import "SPUUserAgent+Private.h"
 #import "SPUGentleUserDriverReminders.h"
 
@@ -316,6 +317,13 @@ NSString *const SUUpdaterAppcastNotificationKey = @"SUUpdaterAppCastNotification
     
     SUPublicKeys *publicKeys = _host.publicKeys;
     BOOL hasAnyPublicKey = publicKeys.hasAnyKeys;
+    if (publicKeys.mlDsa65PubKey != nil && (publicKeys.mlDsa65PubKey.length != SPUMLDSA65PublicKeyLength || publicKeys.ed25519PubKeyStatus != SUSigningInputStatusPresent)) {
+        if (error != NULL) {
+            *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUInvalidUpdaterError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"ML-DSA-65 requires valid %@ and %@ keys for %@.", SUPublicMLDSA65KeyKey, SUPublicEDKeyKey, hostName] }];
+        }
+        return NO;
+    }
+
 #if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
     if (!hasAnyPublicKey) {
         // If we failed to retrieve a DSA key but the bundle specifies a path to one, we should consider this a configuration failure
@@ -372,7 +380,7 @@ NSString *const SUUpdaterAppcastNotificationKey = @"SUUpdaterAppCastNotification
     // in validating updates before extracting them.
     BOOL requiresSignedFeed = [_host boolForInfoDictionaryKey:SURequireSignedFeedKey];
     if (requiresSignedFeed) {
-        BOOL verifyBeforeExtraction = [_host boolForInfoDictionaryKey:SUVerifyUpdateBeforeExtractionKey];
+        BOOL verifyBeforeExtraction = publicKeys.mlDsa65PubKey != nil || [_host boolForInfoDictionaryKey:SUVerifyUpdateBeforeExtractionKey];
         if (!verifyBeforeExtraction) {
             if (error != NULL) {
                 *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUInvalidUpdaterError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"For security reasons, %@ needs to also be enabled if %@ is enabled for %@. Visit Sparkle's documentation for more information: https://sparkle-project.org/documentation/customization/", SUVerifyUpdateBeforeExtractionKey, SURequireSignedFeedKey, hostName] }];

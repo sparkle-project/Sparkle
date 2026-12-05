@@ -96,6 +96,12 @@ struct SignUpdate: ParsableCommand {
     
     @Option(name: [.customShort("f"), .customLong("ed-key-file")], help: ArgumentHelp("Path to the file containing the private EdDSA (ed25519) key. '-' can be used to echo the EdDSA key from a 'secret' environment variable to the standard input stream. For example: echo \"$PRIVATE_KEY_SECRET\" | ./\(programName) --ed-key-file -", valueName: "private-key-file"))
     var privateKeyFile: String?
+
+    @Option(name: .customLong("mldsa-key-file"), help: "Path to an ML-DSA-65 seed-only PKCS #8 key file. Adds or verifies a second signature.")
+    var mlDsaKeyFile: String?
+
+    @Option(name: .customLong("mldsa-signature"), help: "The ML-DSA-65 signature to verify for a file other than an appcast.")
+    var verifyMLDSASignature: String?
     
     @Flag(name: .customShort("p"), help: ArgumentHelp("Only prints the signature when signing a file without extra metadata. For signing XML files, nothing will be printed because the signature is embedded inside the file."))
     var printOnlySignature: Bool = false
@@ -150,6 +156,16 @@ struct SignUpdate: ParsableCommand {
     }
     
     func validate() throws {
+        guard verifyMLDSASignature == nil || (verify && mlDsaKeyFile != nil && !filePathIsFeed) else {
+            throw ValidationError("--mldsa-signature requires --verify and --mldsa-key-file for a file other than an appcast.")
+        }
+        guard !verify || mlDsaKeyFile == nil || filePathIsFeed || verifyMLDSASignature != nil else {
+            throw ValidationError("--mldsa-signature is required when verifying a file with --mldsa-key-file.")
+        }
+        guard filePathIsFeed || !printOnlySignature || mlDsaKeyFile == nil else {
+            throw ValidationError("-p cannot print two signatures. Use the enclosure attributes printed without -p.")
+        }
+
         guard privateKey == nil || privateKeyFile == nil else {
             throw ValidationError("Both --ed-key-file <private-key-file> and -s <private-key> options cannot be provided.")
         }
@@ -168,6 +184,7 @@ struct SignUpdate: ParsableCommand {
     }
     
     func run() throws {
+        let mlDsaKey = try mlDsaKeyFile.map { try MLDSA65SigningKey(contentsOf: URL(fileURLWithPath: $0)) }
         let (priv, pub): (Data, Data)
         
         if let privateKey = privateKey?.trimmingCharacters(in: .whitespacesAndNewlines) {
@@ -189,16 +206,20 @@ struct SignUpdate: ParsableCommand {
             let dataToVerify: Data
             let base64Signature: String
             let expectedContentLength: UInt64
+            let mlDsaSignature: String?
             if let verifySignature {
                 base64Signature = verifySignature
                 dataToVerify = data
                 expectedContentLength = UInt64(data.count)
+                mlDsaSignature = verifyMLDSASignature
             } else {
                 assert(self.filePathIsFeed)
                 
                 var processedBase64Signature: NSString? = nil
+                var processedMLDSASignature: NSString?
                 var processedExpectedContentLength: UInt64 = 0
-                dataToVerify = SPUExtractAppcastContent(data, &processedBase64Signature, &processedExpectedContentLength)
+                dataToVerify = SPUExtractAppcastContentWithSignatures(data, &processedBase64Signature, &processedMLDSASignature, &processedExpectedContentLength)
+                mlDsaSignature = processedMLDSASignature as String?
                 
                 expectedContentLength = processedExpectedContentLength
                 
@@ -221,6 +242,13 @@ struct SignUpdate: ParsableCommand {
                 throw ExitCode.failure
             }
             
+            if let mlDsaKey {
+                guard let mlDsaSignature, let rawSignature = Data(base64Encoded: mlDsaSignature),
+                      mlDsaKey.isValid(rawSignature, for: dataToVerify) else {
+                    throw ValidationError("The ML-DSA-65 signature is missing or invalid.")
+                }
+            }
+
             let dataBytesToVerify = Array(dataToVerify)
             let publicKeyBytes = Array(pub)
             
@@ -235,11 +263,15 @@ struct SignUpdate: ParsableCommand {
         } else {
             // Sign the update
             if self.filePathIsFeed {
-                let contentData = SPUExtractAppcastContent(data, nil, nil)
+                var previousMLDSASignature: NSString?
+                let contentData = SPUExtractAppcastContentWithSignatures(data, nil, &previousMLDSASignature, nil)
+                if previousMLDSASignature != nil && mlDsaKey == nil {
+                    throw ValidationError("--mldsa-key-file is required to re-sign this dual-signed appcast.")
+                }
                 
                 let dataToSign: Data = disableSigningWarning ? contentData : addSignWarningToAppcast(data: contentData)
                 let addedSignWarningToAppcast = (contentData.count != dataToSign.count)
-                let signedData = try signAppcast(data: dataToSign, publicEdKey: pub, privateEdKey: priv)
+                let signedData = try signAppcast(data: dataToSign, publicEdKey: pub, privateEdKey: priv, mlDsaKey: mlDsaKey)
                 try signedData.write(to: fileURL, options: .atomic)
                 
                 if !printOnlySignature {
@@ -274,6 +306,7 @@ struct SignUpdate: ParsableCommand {
                 }
                 
                 let sig = edSignature(data: signedData, publicEdKey: pub, privateEdKey: priv)
+                let mlDsaAttribute = try mlDsaKey.map { " sparkle:mlDsaSignature=\"\(try $0.signature(for: signedData).base64EncodedString())\"" } ?? ""
                 
                 if printOnlySignature {
                     print(sig)
@@ -282,9 +315,9 @@ struct SignUpdate: ParsableCommand {
                         if updatedSigningWarningInReleaseNotes {
                             print("<!-- Updated \(fileURL.lastPathComponent) by adding warning for making further modifications. -->")
                         }
-                        print("sparkle:edSignature=\"\(sig)\" sparkle:length=\"\(signedData.count)\"")
+                        print("sparkle:edSignature=\"\(sig)\"\(mlDsaAttribute) sparkle:length=\"\(signedData.count)\"")
                     } else {
-                        print("sparkle:edSignature=\"\(sig)\" length=\"\(signedData.count)\"")
+                        print("sparkle:edSignature=\"\(sig)\"\(mlDsaAttribute) length=\"\(signedData.count)\"")
                     }
                 }
             }

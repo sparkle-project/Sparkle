@@ -36,3 +36,40 @@ Note that the installer does *not* handle downloading. That is handled by the up
 
 The XPC Services and Autoupdate, if code signed, also check if the clients are code signed with the same team ID and may reject connections or reject policies if this is not the case. This is a "backup" check because we still do not want endpoints to open up and allow arbitrary operations across different levels of security boundaries, even if apps are not code signed.
 
+
+## Opt in to ML-DSA-65 signatures
+
+Create a signing key alongside the existing Ed25519 key.
+
+```sh
+generate_keys --mldsa-key-file ml-dsa-65.der
+```
+
+Add the printed `SUPublicMLDSA65Key` to Info.plist and keep `SUPublicEDKey`.
+Sparkle accepts seed-only ML-DSA-65 PKCS #8 keys (RFC 9881) as DER or PEM.
+Store the private key with the same protections as the Ed25519 signing key.
+
+Use the same appcast for existing and upgraded clients. Pass the key file to
+`generate_appcast` to sign archives and deltas with both algorithms and, when
+feed signing is enabled, to sign the appcast and linked release notes.
+
+```sh
+generate_appcast --mldsa-key-file ml-dsa-65.der Updates/
+```
+
+When publishing manually, `sign_update --mldsa-key-file ml-dsa-65.der Update.zip`
+prints both enclosure attributes. The same option handles package archives and
+release-note files. Run `sign_update --mldsa-key-file ml-dsa-65.der appcast.xml`
+after editing a signed appcast. With `--verify`, supply the archive or release
+note’s ML-DSA signature via `--mldsa-signature`. Signed appcasts already contain
+both signatures.
+
+Once an app opts in, both signatures are required before archive extraction.
+Developer ID validation remains part of the install policy. Signed appcasts and
+external release notes also require both signatures when `SURequireSignedFeed`
+is enabled. ML-DSA package updates require that setting so package selection
+uses a signed appcast. Keep the opt-in enabled in successor releases.
+
+The first update still uses the trust policy in the installed app. Keep adding
+Ed25519 signatures to compatible releases for as long as Ed25519-only clients
+need a path to the current release.

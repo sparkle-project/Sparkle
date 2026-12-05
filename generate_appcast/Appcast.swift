@@ -216,6 +216,19 @@ func makeAppcasts(archivesSourceDir: URL, outputPathURL: URL?, cacheDirectory ca
                     }
                 }
 
+                do {
+                    if let expectedKey = update.mlDsaPublicKey {
+                        guard keys.mlDsaKey?.publicKey == expectedKey, update.edSignature != nil else {
+                            throw makeError(code: .insufficientSigningError, "\(update.archivePath.lastPathComponent) requires matching EdDSA and ML-DSA-65 keys.")
+                        }
+                    }
+                    if let key = keys.mlDsaKey, update.edSignature != nil {
+                        update.mlDsaSignature = try key.signature(forFile: update.archivePath).base64EncodedString()
+                    }
+                } catch {
+                    update.signingError = error
+                }
+
                 group.leave()
             }
         }
@@ -384,13 +397,25 @@ func makeAppcasts(archivesSourceDir: URL, outputPathURL: URL?, cacheDirectory ca
                             print(delta.archivePath.lastPathComponent, error)
                         }
                     }
+                    if let key = keys.mlDsaKey, delta.edSignature != nil {
+                        do {
+                            delta.mlDsaSignature = try key.signature(forFile: deltaPath).base64EncodedString()
+                        } catch {
+                            print(delta.archivePath.lastPathComponent, error)
+                        }
+                    }
+
                     do {
                         var hasAnyDSASignature = (delta.edSignature != nil)
 #if GENERATE_APPCAST_BUILD_LEGACY_DSA_SUPPORT
                         hasAnyDSASignature = hasAnyDSASignature || (delta.dsaSignature != nil)
 #endif
-                        if !hasAnyDSASignature {
-                            markDeltaAsIgnored(delta: delta, markerPath: ignoreMarkerPath)
+                        let missingRequiredMLDSA = item.mlDsaPublicKey.map { delta.mlDsaSignature == nil || keys.mlDsaKey?.publicKey != $0 } ?? false
+                        if !hasAnyDSASignature || missingRequiredMLDSA {
+                            // A later run can retry a delta after the correct signing key is supplied.
+                            if !missingRequiredMLDSA {
+                                markDeltaAsIgnored(delta: delta, markerPath: ignoreMarkerPath)
+                            }
                             print("Delta \(delta.archivePath.path) ignored, because it could not be signed")
                             
                             itemDeltasLock.lock()

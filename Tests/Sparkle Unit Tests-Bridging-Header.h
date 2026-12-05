@@ -25,6 +25,7 @@
 #import "SPUAppcastItemStateResolver.h"
 #import "SPUExtractSignedFeed.h"
 #import "SUSignatureVerifier.h"
+#import "../Autoupdate/SPUMLDSAVerifier.h"
 #import "ed25519.h"
 
 NS_ASSUME_NONNULL_BEGIN
