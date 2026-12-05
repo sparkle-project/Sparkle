@@ -18,6 +18,7 @@
 #import "SPUSecureCoding.h"
 #import "SPUInstallationInputData.h"
 #import "SUUnarchiver.h"
+#import "SUBinaryDeltaUnarchiver.h"
 #import "SUFileManager.h"
 #import "SPUInstallationInfo.h"
 #import "SUAppcastItem.h"
@@ -270,6 +271,8 @@ static const NSTimeInterval SUTerminationRequestTargetWaitDelay = 2.0;
         prevalidationError = [NSError errorWithDomain:SUSparkleErrorDomain code:SUUnarchivingError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"No valid unarchiver was found for %@", archivePath] }];
         
         success = NO;
+    } else if (_host.requiresMLDSAArchiveSignature && (![_installationType isEqualToString:SPUInstallationTypeApplication] || [unarchiver isKindOfClass:SUBinaryDeltaUnarchiver.class])) {
+        prevalidationError = [NSError errorWithDomain:SUSparkleErrorDomain code:SUValidationError userInfo:@{ NSLocalizedDescriptionKey: @"ML-DSA archive verification requires a full application update." }];
     } else {
         NSError *fileAttributesError = nil;
         NSDictionary<NSFileAttributeKey, id> *archiveFileAttributes = [NSFileManager.defaultManager attributesOfItemAtPath:archivePath error:&fileAttributesError];
@@ -282,7 +285,7 @@ static const NSTimeInterval SUTerminationRequestTargetWaitDelay = 2.0;
         _updateValidator = [[SUUpdateValidator alloc] initWithDownloadPath:archivePath signatures:_signatures host:_host verifierInformation:_verifierInformation];
         
         // More uncommon archives types (.aar, .yaa) need SUVerifyUpdateBeforeExtraction
-        BOOL verifyBeforeExtraction = [_host boolForInfoDictionaryKey:SUVerifyUpdateBeforeExtractionKey];
+        BOOL verifyBeforeExtraction = _host.requiresMLDSAArchiveSignature || [_host boolForInfoDictionaryKey:SUVerifyUpdateBeforeExtractionKey];
         if (!verifyBeforeExtraction && unarchiver.needsVerifyBeforeExtractionKey) {
             prevalidationError = [NSError errorWithDomain:SUSparkleErrorDomain code:SUValidationError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"Extracting %@ archives require setting %@ to YES in the old app. Please visit https://sparkle-project.org/documentation/customization/ for more information.", archivePath.pathExtension, SUVerifyUpdateBeforeExtractionKey] }];
             

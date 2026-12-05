@@ -633,6 +633,7 @@ static NSString *SPUSanitizeUntrustedVersionString(NSString *versionString, NSSt
         }
         if (enclosure) {
             _signatures = [[SUSignatures alloc] initWithEd:[enclosure objectForKey:SUAppcastAttributeEDSignature]
+                                                  mlDsa65:[enclosure objectForKey:SUAppcastAttributeMLDSASignature]
 #if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
                                                        dsa:[enclosure objectForKey:SUAppcastAttributeDSASignature]
 #endif

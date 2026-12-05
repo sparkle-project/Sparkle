@@ -36,3 +36,29 @@ Note that the installer does *not* handle downloading. That is handled by the up
 
 The XPC Services and Autoupdate, if code signed, also check if the clients are code signed with the same team ID and may reject connections or reject policies if this is not the case. This is a "backup" check because we still do not want endpoints to open up and allow arbitrary operations across different levels of security boundaries, even if apps are not code signed.
 
+
+## Opt in to ML-DSA-65 archive verification
+
+Set `SUPublicMLDSA65Key` in the application's Info.plist to the base64-encoded
+1,952-byte raw public key. Keep `SUPublicEDKey` and continue signing each
+full application archive with Ed25519. Add `sparkle:mlDsaSignature` to the
+same enclosure with the base64-encoded ML-DSA-65 signature of the exact archive
+bytes. Use pure ML-DSA-65 with an empty context.
+
+For example, with OpenSSL 3.5 or later on the signing machine, generate a key and
+export the raw public key from its DER SubjectPublicKeyInfo. Protect the private
+key as you would the existing update signing key.
+
+```sh
+umask 077
+openssl genpkey -algorithm ML-DSA-65 -out mldsa65.pem
+openssl pkey -in mldsa65.pem -pubout -outform DER -out mldsa65-public.der
+tail -c 1952 mldsa65-public.der | openssl base64 -A
+openssl pkeyutl -sign -inkey mldsa65.pem -in Update.zip -out Update.zip.mldsa65
+openssl base64 -A -in Update.zip.mldsa65
+```
+
+Legacy clients continue to use the Ed25519 signature on the same feed. After
+installing an app with the ML-DSA key, Sparkle requires both archive signatures
+before extraction and selects full application updates. Keep the opt-in in
+successor bundles.

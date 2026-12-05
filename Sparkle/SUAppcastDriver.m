@@ -343,7 +343,7 @@
 
 - (SUAppcastItem * _Nullable)preferredUpdateForRegularAppcastItem:(SUAppcastItem * _Nullable)regularItem secondaryUpdate:(SUAppcastItem * __autoreleasing _Nullable *)secondaryUpdate SPU_OBJC_DIRECT
 {
-    SUAppcastItem *deltaItem = (regularItem != nil) ? [[self class] deltaUpdateFromAppcastItem:regularItem hostVersion:_host.version] : nil;
+    SUAppcastItem *deltaItem = (regularItem != nil && !_host.requiresMLDSAArchiveSignature) ? [[self class] deltaUpdateFromAppcastItem:regularItem hostVersion:_host.version] : nil;
     
     BOOL supportsDeltaItem;
     if (deltaItem == nil) {

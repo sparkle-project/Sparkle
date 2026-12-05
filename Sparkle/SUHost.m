@@ -263,6 +263,18 @@ static void *SUHostObservableContext = &SUHostObservableContext;
     return (updateSecurityPolicy != nil);
 }
 
+- (BOOL)requiresMLDSAArchiveSignature
+{
+    // A configured key with the wrong plist type must still require verification.
+    return [self unvalidatedObjectForInfoDictionaryKey:SUPublicMLDSA65KeyKey] != nil;
+}
+
+- (NSData * _Nullable)mlDsa65PublicKey
+{
+    NSString *value = [self objectForInfoDictionaryKey:SUPublicMLDSA65KeyKey ofClass:NSString.class];
+    return value == nil ? nil : [[NSData alloc] initWithBase64EncodedString:value options:0];
+}
+
 - (BOOL)requiresSignedAppcast
 {
     return [self boolForInfoDictionaryKey:SURequireSignedFeedKey];
@@ -301,14 +313,13 @@ static _Nullable id validateObject(id _Nullable object, NSSet<Class> * classes, 
     return nil;
 }
 
-- (nullable id)objectForInfoDictionaryKey:(NSString *)key ofClasses:(NSSet<Class> *)classes SPU_OBJC_DIRECT
+- (nullable id)unvalidatedObjectForInfoDictionaryKey:(NSString *)key SPU_OBJC_DIRECT
 {
-    id object;
     if (_isMainBundle) {
         // Common fast path - if we're updating the main bundle, that means our updater and host bundle's lifetime is the same
         // If the bundle happens to be updated or change, that means our updater process needs to be terminated first to do it safely
         // Thus we can rely on the cached Info dictionary
-        object = [_bundle objectForInfoDictionaryKey:key];
+        return [_bundle objectForInfoDictionaryKey:key];
     } else {
         // Slow path - if we're updating another bundle, we should read in the most up to date Info dictionary because
         // the bundle can be replaced externally or even by us.
@@ -317,10 +328,13 @@ static _Nullable id validateObject(id _Nullable object, NSSet<Class> * classes, 
         CFDictionaryRef cfInfoDictionary = CFBundleCopyInfoDictionaryInDirectory((CFURLRef)_bundle.bundleURL);
         NSDictionary *infoDictionary = CFBridgingRelease(cfInfoDictionary);
         
-        object = [infoDictionary objectForKey:key];
+        return [infoDictionary objectForKey:key];
     }
-    
-    return validateObject(object, classes, key, @"info dictionary");
+}
+
+- (nullable id)objectForInfoDictionaryKey:(NSString *)key ofClasses:(NSSet<Class> *)classes SPU_OBJC_DIRECT
+{
+    return validateObject([self unvalidatedObjectForInfoDictionaryKey:key], classes, key, @"info dictionary");
 }
 
 - (nullable id)objectForInfoDictionaryKey:(NSString *)key ofClass:(Class)aClass

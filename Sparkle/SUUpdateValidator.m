@@ -15,6 +15,7 @@
 #import "SUSignatures.h"
 #import "SUErrors.h"
 #import "SPUVerifierInformation.h"
+#import "../Autoupdate/SPUMLDSAVerifier.h"
 
 
 #include "AppKitPrevention.h"
@@ -57,10 +58,50 @@
     return YES;
 }
 
+- (BOOL)validateRequiredArchiveSignature:(NSError * __autoreleasing *)error SPU_OBJC_DIRECT
+{
+    NSData *publicKey = _host.mlDsa65PublicKey;
+    NSData *signature = _signatures.mlDsa65Signature;
+    if (publicKey.length != SPUMLDSA65PublicKeyLength || signature == nil) {
+        if (error != NULL) {
+            *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUValidationError userInfo:@{ NSLocalizedDescriptionKey: @"The update requires a valid ML-DSA-65 public key and archive signature." }];
+        }
+        return NO;
+    }
+
+    NSData *archive = [NSData dataWithContentsOfFile:_downloadPath options:NSDataReadingMappedIfSafe error:error];
+    if (archive == nil) {
+        return NO;
+    }
+
+    if (!SPUVerifyArchiveSignature(SPUSignatureAlgorithmMLDSA65, signature.bytes, signature.length, archive.bytes, archive.length, publicKey.bytes, publicKey.length)) {
+        if (error != NULL) {
+            *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUValidationError userInfo:@{ NSLocalizedDescriptionKey: @"The update archive has an invalid ML-DSA-65 signature." }];
+        }
+        return NO;
+    }
+
+    return YES;
+}
+
 - (BOOL)validateDownloadPathWithFallbackOnCodeSigning:(BOOL)fallbackOnCodeSigning error:(NSError * __autoreleasing *)error
 {
     SUPublicKeys *publicKeys = _host.publicKeys;
     SUSignatures *signatures = _signatures;
+
+    // Apps that opt in require both archive signatures.
+    if (_host.requiresMLDSAArchiveSignature) {
+        if (publicKeys.ed25519PubKeyStatus != SUSigningInputStatusPresent) {
+            if (error != NULL) {
+                *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUInsufficientSigningError userInfo:@{ NSLocalizedDescriptionKey: @"ML-DSA archive verification also requires a valid EdDSA public key." }];
+            }
+            return NO;
+        }
+        if (![self validateRequiredArchiveSignature:error]) {
+            return NO;
+        }
+        fallbackOnCodeSigning = NO;
+    }
 
     NSError *dsaVerificationError = nil;
     if ([SUSignatureVerifier validatePath:_downloadPath withSignatures:signatures withPublicKeys:publicKeys verifierInformation:_verifierInformation error:&dsaVerificationError]) {
@@ -139,6 +180,17 @@
 
     NSURL *installSourceURL = [NSURL fileURLWithPath:installSource];
 
+    if (host.requiresMLDSAArchiveSignature && (!_prevalidatedSignature
+#if SPARKLE_BUILD_PACKAGE_SUPPORT
+                                                || isPackage
+#endif
+                                                )) {
+        if (error != NULL) {
+            *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUValidationError userInfo:@{ NSLocalizedDescriptionKey: @"ML-DSA archive verification requires a full application update with verified archive signatures." }];
+        }
+        return NO;
+    }
+
     if (!_prevalidatedSignature) {
 #if SPARKLE_BUILD_PACKAGE_SUPPORT
         // Check to see if we have a package or bundle to validate
@@ -178,6 +230,13 @@
         
         SUPublicKeys *publicKeys = host.publicKeys;
         SUPublicKeys *newPublicKeys = newHost.publicKeys;
+
+        if (host.requiresMLDSAArchiveSignature && (newHost.mlDsa65PublicKey.length != SPUMLDSA65PublicKeyLength || newPublicKeys.ed25519PubKeyStatus != SUSigningInputStatusPresent)) {
+            if (error != NULL) {
+                *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUValidationError userInfo:@{ NSLocalizedDescriptionKey: @"The application update must retain ML-DSA archive verification." }];
+            }
+            return NO;
+        }
         
         BOOL oldHasAnyDSAKey = NO;
         BOOL newHasAnyDSAKey = NO;
