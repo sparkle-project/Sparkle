@@ -31,6 +31,18 @@
 #endif
 
 @implementation SUInstallerLauncher
+{
+    BOOL _restrictHostBundleToContainingBundle;
+}
+
+- (instancetype)initWithRestrictingHostBundleToContainingBundle:(BOOL)restrictHostBundleToContainingBundle
+{
+    self = [super init];
+    if (self != nil) {
+        _restrictHostBundleToContainingBundle = restrictHostBundleToContainingBundle;
+    }
+    return self;
+}
 
 - (BOOL)submitProgressToolAtPath:(NSString *)progressToolPath withHostBundle:(NSBundle *)hostBundle inSystemDomainForInstaller:(BOOL)inSystemDomainForInstaller SPU_OBJC_DIRECT
 {
@@ -102,18 +114,18 @@
     return (submittedJob == true);
 }
 
-- (SUInstallerLauncherStatus)submitInstallerAtPath:(NSString *)installerPath withHostBundle:(NSBundle *)hostBundle iconBundlePath:(NSString *)iconBundlePath updaterIdentifier:(NSString *)updaterIdentifier userName:(NSString *)userName homeDirectory:(NSString *)homeDirectory mainBundleName:(NSString *)mainBundleName inSystemDomain:(BOOL)systemDomain rootUser:(BOOL)rootUser SPU_OBJC_DIRECT
+- (SUInstallerLauncherStatus)submitInstallerAtPath:(NSString *)installerPath withHostBundle:(NSBundle *)hostBundle iconBundlePath:(NSString *)iconBundlePath updaterIdentifier:(NSString *)updaterIdentifier userName:(NSString *)userName homeDirectory:(NSString *)homeDirectory mainBundleName:(NSString *)mainBundleName inSystemDomain:(BOOL)systemDomain rootUser:(BOOL)rootUser restrictHostBundleToContainingBundle:(BOOL)restrictHostBundleToContainingBundle SPU_OBJC_DIRECT
 {
     NSString *hostBundleIdentifier = hostBundle.bundleIdentifier;
     assert(hostBundleIdentifier != nil);
     
     // The first argument has to be the path to the program, and the second is a host identifier so that the installer knows what mach services to host
     // The third and forth arguments are for home directory and user name which only pkg installer scripts may need
-    // We intentionally do not pass any more arguments. Anything else should be done via IPC.
-    // This is compatible to SMJobBless() which does not allow arguments
-    // Even though we aren't using that function for now, it'd be wise to not decrease compatibility to it
+    // The fifth argument specifies whether or not we restrict updating to one of our containing bundles which
+    // impacts what sandboxed apps are allowed to update.
+    // We try not to pass a lot more arguments. Anything else should be preferred to be done via XPC.
     
-    NSArray<NSString *> *arguments = @[installerPath, hostBundleIdentifier, homeDirectory, userName];
+    NSArray<NSString *> *arguments = @[installerPath, hostBundleIdentifier, homeDirectory, userName, @(restrictHostBundleToContainingBundle).stringValue];
     
     AuthorizationRef auth = NULL;
     OSStatus createStatus = AuthorizationCreate(NULL, kAuthorizationEmptyEnvironment, kAuthorizationFlagDefaults, &auth);
@@ -509,7 +521,7 @@ static BOOL SPUUsesSystemDomainForBundlePath(NSString *path, BOOL rootUser
             }
         }
         
-        SUInstallerLauncherStatus installerStatus = [self submitInstallerAtPath:installerPath withHostBundle:hostBundle iconBundlePath:mainBundle.bundlePath updaterIdentifier:updaterIdentifier userName:userName homeDirectory:homeDirectory mainBundleName:mainBundleName inSystemDomain:inSystemDomain rootUser:rootUser];
+        SUInstallerLauncherStatus installerStatus = [self submitInstallerAtPath:installerPath withHostBundle:hostBundle iconBundlePath:mainBundle.bundlePath updaterIdentifier:updaterIdentifier userName:userName homeDirectory:homeDirectory mainBundleName:mainBundleName inSystemDomain:inSystemDomain rootUser:rootUser restrictHostBundleToContainingBundle:self->_restrictHostBundleToContainingBundle];
         
         BOOL submittedProgressTool = NO;
         if (installerStatus == SUInstallerLauncherSuccess) {
