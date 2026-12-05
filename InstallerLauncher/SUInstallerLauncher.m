@@ -34,17 +34,7 @@
 
 - (BOOL)submitProgressToolAtPath:(NSString *)progressToolPath withHostBundle:(NSBundle *)hostBundle inSystemDomainForInstaller:(BOOL)inSystemDomainForInstaller SPU_OBJC_DIRECT
 {
-    SUFileManager *fileManager = [[SUFileManager alloc] init];
-    
-    NSURL *progressToolURL = [NSURL fileURLWithPath:progressToolPath];
-    
-    NSError *quarantineError = nil;
-    if (![fileManager releaseItemFromQuarantineAtRootURL:progressToolURL error:&quarantineError]) {
-        // This may or may not be a fatal error depending on if the process is sandboxed or not
-        SULog(SULogLevelError, @"Failed to release quarantine on installer at %@ with error %@", progressToolPath, quarantineError);
-    }
-    
-    NSString *executablePath = [[NSBundle bundleWithURL:progressToolURL] executablePath];
+    NSString *executablePath = [[NSBundle bundleWithPath:progressToolPath] executablePath];
     assert(executablePath != nil);
     
     NSString *hostBundlePath = hostBundle.bundlePath;
@@ -114,9 +104,6 @@
 
 - (SUInstallerLauncherStatus)submitInstallerAtPath:(NSString *)installerPath withHostBundle:(NSBundle *)hostBundle iconBundlePath:(NSString *)iconBundlePath updaterIdentifier:(NSString *)updaterIdentifier userName:(NSString *)userName homeDirectory:(NSString *)homeDirectory mainBundleName:(NSString *)mainBundleName inSystemDomain:(BOOL)systemDomain rootUser:(BOOL)rootUser SPU_OBJC_DIRECT
 {
-    // No need to release the quarantine for this utility
-    // In fact, we shouldn't because the tool may be located at a path we should not be writing too.
-    
     NSString *hostBundleIdentifier = hostBundle.bundleIdentifier;
     assert(hostBundleIdentifier != nil);
     
@@ -478,8 +465,6 @@ static BOOL SPUUsesSystemDomainForBundlePath(NSString *path, BOOL rootUser
         // We could be inside the InstallerLauncher XPC bundle or in the Sparkle.framework bundle if no XPC service is used
         NSBundle *ourBundle = [NSBundle bundleForClass:[self class]];
         
-        // Note we do not have to copy this tool out of the bundle it's in because it's a utility with no dependencies.
-        // Furthermore, we can keep the tool at a place that may not necessarily be writable.
         NSString *installerPath = [self pathForBundledTool:@""SPARKLE_RELAUNCH_TOOL_NAME extension:@"" fromBundle:ourBundle];
         if (installerPath == nil) {
             SULog(SULogLevelError, @"Error: Cannot submit installer because the installer could not be located");
@@ -487,7 +472,6 @@ static BOOL SPUUsesSystemDomainForBundlePath(NSString *path, BOOL rootUser
             return;
         }
         
-        // We do however have to copy the progress tool app somewhere safe due to its external dependencies
         NSString *progressToolResourcePath = [self pathForBundledTool:@""SPARKLE_INSTALLER_PROGRESS_TOOL_NAME extension:@"app" fromBundle:ourBundle];
         
         if (progressToolResourcePath == nil) {
