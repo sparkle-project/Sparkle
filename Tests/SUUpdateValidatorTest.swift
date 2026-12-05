@@ -165,13 +165,7 @@ class SUUpdateValidatorTest: XCTestCase {
             let resolver = SPUAppcastItemStateResolver(hostVersion: "1.0", applicationVersionComparator: comparator, standardVersionComparator: comparator)
             let appcast = try SUAppcast(xmlData: Data(appcastXML.utf8), relativeTo: nil, stateResolver: resolver, signingValidationStatus: .skipped)
             let parsed = try XCTUnwrap(appcast.items.first?.signatures)
-            let encoded = try NSKeyedArchiver.archivedData(withRootObject: parsed, requiringSecureCoding: true)
-            let decoder = try NSKeyedUnarchiver(forReadingFrom: encoded)
-            decoder.requiresSecureCoding = true
-            // The test target recompiles the installer classes with distinct Objective-C names.
-            decoder.setClass(SUSignatures.self, forClassName: NSStringFromClass(type(of: parsed)))
-            defer { decoder.finishDecoding() }
-            return try XCTUnwrap(decoder.decodeObject(of: SUSignatures.self, forKey: NSKeyedArchiveRootObjectKey))
+            return try installerSignaturesForTesting(parsed)
         }
 
         let fm = FileManager.default

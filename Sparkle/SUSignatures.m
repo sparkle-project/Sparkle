@@ -183,13 +183,22 @@ static BOOL decodeStatus(NSCoder *decoder, NSString *key, SUSigningInputStatus *
 
 @synthesize dsaPubKey = _dsaPubKey;
 @synthesize ed25519PubKeyStatus = _ed25519PubKeyStatus;
+@synthesize mlDsa65PubKey = _mlDsa65PubKey;
 
 - (instancetype)initWithEd:(NSString * _Nullable)maybeEd25519
                        dsa:(NSString * _Nullable)maybeDsa
 {
+    return [self initWithEd:maybeEd25519 dsa:maybeDsa mlDsa65:nil];
+}
+
+- (instancetype)initWithEd:(NSString * _Nullable)maybeEd25519
+                       dsa:(NSString * _Nullable)maybeDsa
+                   mlDsa65:(NSData * _Nullable)maybeMLDSA65
+{
     self = [super init];
     if (self) {
         _dsaPubKey = maybeDsa;
+        _mlDsa65PubKey = [maybeMLDSA65 copy];
         if (maybeEd25519 != nil) {
             NSData *ed = nil;
             _ed25519PubKeyStatus = decode(maybeEd25519, &ed);

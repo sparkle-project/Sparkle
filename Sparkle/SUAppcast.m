@@ -181,6 +181,11 @@
                         [linkDict setObject:edSignature forKey:SUAppcastAttributeEDSignature];
                     }
                     
+                    NSString *mlDsaSignature = attributes[SUAppcastAttributeMLDSASignature];
+                    if (mlDsaSignature != nil) {
+                        [linkDict setObject:mlDsaSignature forKey:SUAppcastAttributeMLDSASignature];
+                    }
+
                     NSString *length = attributes[SUAppcastAttributeLength];
                     if (length != nil) {
                         [linkDict setObject:length forKey:SUAppcastAttributeLength];

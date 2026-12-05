@@ -67,6 +67,12 @@ SUPublicKeysDefinitionAttribute
 
 @property (nonatomic, readonly, nullable) const unsigned char *ed25519PubKey;
 @property (nonatomic, readonly) SUSigningInputStatus ed25519PubKeyStatus;
+// A non-nil value requires ML-DSA verification, including when the configured key is invalid.
+@property (nonatomic, readonly, nullable) NSData *mlDsa65PubKey;
+
+- (instancetype)initWithEd:(NSString * _Nullable)ed
+                       dsa:(NSString * _Nullable)dsa
+                   mlDsa65:(NSData * _Nullable)mlDsa65;
 
 /// Returns YES if either key is present (though they may be invalid).
 @property (nonatomic, readonly) BOOL hasAnyKeys;

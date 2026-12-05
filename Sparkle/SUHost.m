@@ -287,8 +287,8 @@ static void *SUHostObservableContext = &SUHostObservableContext;
 
 - (SUPublicKeys *)publicKeys
 {
-    return [[SUPublicKeys alloc] initWithEd:[self publicEDKey]
-                                        dsa:[self publicDSAKey]];
+    NSData *mlDsa65PublicKey = self.requiresMLDSAArchiveSignature ? (self.mlDsa65PublicKey ?: NSData.data) : nil;
+    return [[SUPublicKeys alloc] initWithEd:[self publicEDKey] dsa:[self publicDSAKey] mlDsa65:mlDsa65PublicKey];
 }
 
 - (NSString * _Nullable)publicDSAKeyFileKey

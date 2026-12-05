@@ -61,7 +61,7 @@
 		5A06357423FE33A400478A72 /* libed25519.a in Frameworks */ = {isa = PBXBuildFile; fileRef = EA1E282D22B660BE004AA304 /* libed25519.a */; };
 		5A4094481C74EA5200983BE0 /* SUAppcastTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AA4DCD01C73E5510078F128 /* SUAppcastTest.swift */; };
 		5A5DD401249585E70045EB3E /* SUUpdateValidatorTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A5DD400249585E70045EB3E /* SUUpdateValidatorTest.swift */; };
-		664B1442DFF24BCBBD4A3554 /* SPUMLDSAVerifier.c in Sources */ = {isa = PBXBuildFile; fileRef = AA830B389D8D41F6AB7581A0 /* SPUMLDSAVerifier.c */; settings = {COMPILER_FLAGS = "-isystem \"$(SRCROOT)/Vendor/mldsa-native\""; }; };
+		664B1442DFF24BCBBD4A3554 /* SPUMLDSAVerifier.c in Sources */ = {isa = PBXBuildFile; fileRef = AA830B389D8D41F6AB7581A0 /* SPUMLDSAVerifier.c */; settings = {COMPILER_FLAGS = "-DSPARKLE_MLDSA_SIGNING -isystem \"$(SRCROOT)/Vendor/mldsa-native\""; }; };
 		5A5DD402249586840045EB3E /* SUUpdateValidator.m in Sources */ = {isa = PBXBuildFile; fileRef = 729924931DF4A45000DBCDF5 /* SUUpdateValidator.m */; };
 		5A5DD40424958B000045EB3E /* SUUpdateValidatorTest in Resources */ = {isa = PBXBuildFile; fileRef = 5A5DD40324958AFF0045EB3E /* SUUpdateValidatorTest */; };
 		5A5DD41D249F116E0045EB3E /* test-relative-urls.xml in Resources */ = {isa = PBXBuildFile; fileRef = 5A5DD41B249F0F4B0045EB3E /* test-relative-urls.xml */; };
@@ -381,6 +381,7 @@
 		72B767CE1C9B924900A07552 /* SPUInstallerDriver.h in Headers */ = {isa = PBXBuildFile; fileRef = 72B767CC1C9B924900A07552 /* SPUInstallerDriver.h */; };
 		72B767CF1C9B924900A07552 /* SPUInstallerDriver.m in Sources */ = {isa = PBXBuildFile; fileRef = 72B767CD1C9B924900A07552 /* SPUInstallerDriver.m */; };
 		72BC6C3D275027BF0083F14B /* SparkleTestCodeSign_apfs.dmg in Resources */ = {isa = PBXBuildFile; fileRef = 72BC6C3C275027BF0083F14B /* SparkleTestCodeSign_apfs.dmg */; };
+		0E8206CCD6834D3D908BB343 /* SPUMLDSAVerifier.c in Sources */ = {isa = PBXBuildFile; fileRef = AA830B389D8D41F6AB7581A0 /* SPUMLDSAVerifier.c */; settings = {COMPILER_FLAGS = "-isystem \"$(SRCROOT)/Vendor/mldsa-native\""; }; };
 		72C56E042EFB45B10005A484 /* SUSignatureVerifier.m in Sources */ = {isa = PBXBuildFile; fileRef = 7267E59B1D3D8A5A00D1BF90 /* SUSignatureVerifier.m */; };
 		72C56E052EFB45BD0005A484 /* SPUVerifierInformation.m in Sources */ = {isa = PBXBuildFile; fileRef = 72D04F3C2B094C8400A6DEAA /* SPUVerifierInformation.m */; };
 		72C56E062EFB45C80005A484 /* libed25519.a in Frameworks */ = {isa = PBXBuildFile; fileRef = EA1E282D22B660BE004AA304 /* libed25519.a */; };
@@ -390,8 +391,11 @@
 		72C56E0C2EFDFB850005A484 /* SPUExtractSignedFeed.h in Headers */ = {isa = PBXBuildFile; fileRef = 72C56E072EFDFB850005A484 /* SPUExtractSignedFeed.h */; };
 		72C56E0D2EFE002D0005A484 /* SPUExtractSignedFeed.m in Sources */ = {isa = PBXBuildFile; fileRef = 72C56E082EFDFB850005A484 /* SPUExtractSignedFeed.m */; };
 		72C56E0E2EFEEF8B0005A484 /* SPUExtractSignedFeed.m in Sources */ = {isa = PBXBuildFile; fileRef = 72C56E082EFDFB850005A484 /* SPUExtractSignedFeed.m */; };
+		EEF6BF77F3234D42BAE43ADF /* SPUMLDSAVerifier.c in Sources */ = {isa = PBXBuildFile; fileRef = AA830B389D8D41F6AB7581A0 /* SPUMLDSAVerifier.c */; settings = {COMPILER_FLAGS = "-DSPARKLE_MLDSA_SIGNING -isystem \"$(SRCROOT)/Vendor/mldsa-native\""; }; };
 		72C56E102EFEF10B0005A484 /* Signing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72C56E0F2EFEF10B0005A484 /* Signing.swift */; };
+		7DA3DA65896B49B6B73C8AC7 /* SPUMLDSAVerifier.c in Sources */ = {isa = PBXBuildFile; fileRef = AA830B389D8D41F6AB7581A0 /* SPUMLDSAVerifier.c */; settings = {COMPILER_FLAGS = "-DSPARKLE_MLDSA_SIGNING -isystem \"$(SRCROOT)/Vendor/mldsa-native\""; }; };
 		72C56E112EFEF10B0005A484 /* Signing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72C56E0F2EFEF10B0005A484 /* Signing.swift */; };
+		9A926F2BB693441AB0E25C55 /* SPUMLDSAVerifier.c in Sources */ = {isa = PBXBuildFile; fileRef = AA830B389D8D41F6AB7581A0 /* SPUMLDSAVerifier.c */; settings = {COMPILER_FLAGS = "-DSPARKLE_MLDSA_SIGNING -isystem \"$(SRCROOT)/Vendor/mldsa-native\""; }; };
 		72C56E122EFEF10B0005A484 /* Signing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72C56E0F2EFEF10B0005A484 /* Signing.swift */; };
 		72C56E192F04343D0005A484 /* SPUAppcastSigningValidationStatus.h in Headers */ = {isa = PBXBuildFile; fileRef = 72C56E182F04343D0005A484 /* SPUAppcastSigningValidationStatus.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		72C56E1F2F04AC890005A484 /* SUFeedSignatureVerifierTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72C56E1E2F04AC890005A484 /* SUFeedSignatureVerifierTest.swift */; };
@@ -3387,6 +3391,7 @@
 				7205C4621E1306A600E370AE /* SUBinaryDeltaCommon.m in Sources */,
 				FA30773F24CBC3E9007BA37D /* URL+Hashing.swift in Sources */,
 				72C56E102EFEF10B0005A484 /* Signing.swift in Sources */,
+				EEF6BF77F3234D42BAE43ADF /* SPUMLDSAVerifier.c in Sources */,
 				7205C4611E13069000E370AE /* SUBinaryDeltaCreate.m in Sources */,
 				7205C45B1E13064C00E370AE /* SUBinaryDeltaUnarchiver.m in Sources */,
 				7205C45D1E13065F00E370AE /* SUConstants.m in Sources */,
@@ -3562,6 +3567,7 @@
 				72C56E0B2EFDFB850005A484 /* SPUExtractSignedFeed.m in Sources */,
 				72C56E052EFB45BD0005A484 /* SPUVerifierInformation.m in Sources */,
 				72C56E042EFB45B10005A484 /* SUSignatureVerifier.m in Sources */,
+				0E8206CCD6834D3D908BB343 /* SPUMLDSAVerifier.c in Sources */,
 				723ABF31259D062F00BDB4FA /* SULegacyWebView.m in Sources */,
 				72F9EC451D5E9ED8004AC8B6 /* SPUDownloadData.m in Sources */,
 				723ABFC5259D4CB300BDB4FA /* SUWKWebView.m in Sources */,
@@ -3656,6 +3662,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				72C56E122EFEF10B0005A484 /* Signing.swift in Sources */,
+				9A926F2BB693441AB0E25C55 /* SPUMLDSAVerifier.c in Sources */,
 				EA1E286122B66487004AA304 /* main.swift in Sources */,
 				72666DC72B0B28F4001511B0 /* Secret.swift in Sources */,
 			);
@@ -3669,6 +3676,7 @@
 				EA1E287922B666EB004AA304 /* main.swift in Sources */,
 				72666DC82B0B28F4001511B0 /* Secret.swift in Sources */,
 				72C56E112EFEF10B0005A484 /* Signing.swift in Sources */,
+				7DA3DA65896B49B6B73C8AC7 /* SPUMLDSAVerifier.c in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

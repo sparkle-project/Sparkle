@@ -839,6 +839,7 @@ static NSString *SPUSanitizeUntrustedVersionString(NSString *versionString, NSSt
             }
             
             _releaseNotesSignatures = [[SUSignatures alloc] initWithEd:[releaseNotesLinkDictionary objectForKey:SUAppcastAttributeEDSignature]
+                                                            mlDsa65:[releaseNotesLinkDictionary objectForKey:SUAppcastAttributeMLDSASignature]
     #if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
                                                        dsa:nil
     #endif

@@ -37,28 +37,39 @@ Note that the installer does *not* handle downloading. That is handled by the up
 The XPC Services and Autoupdate, if code signed, also check if the clients are code signed with the same team ID and may reject connections or reject policies if this is not the case. This is a "backup" check because we still do not want endpoints to open up and allow arbitrary operations across different levels of security boundaries, even if apps are not code signed.
 
 
-## Opt in to ML-DSA-65 archive verification
+## Opt in to ML-DSA-65 signatures
 
-Set `SUPublicMLDSA65Key` in the application's Info.plist to the base64-encoded
-1,952-byte raw public key. Keep `SUPublicEDKey` and continue signing each
-full application archive with Ed25519. Add `sparkle:mlDsaSignature` to the
-same enclosure with the base64-encoded ML-DSA-65 signature of the exact archive
-bytes. Use pure ML-DSA-65 with an empty context.
-
-For example, with OpenSSL 3.5 or later on the signing machine, generate a key and
-export the raw public key from its DER SubjectPublicKeyInfo. Protect the private
-key as you would the existing update signing key.
+Create a signing key alongside the existing Ed25519 key.
 
 ```sh
-umask 077
-openssl genpkey -algorithm ML-DSA-65 -out mldsa65.pem
-openssl pkey -in mldsa65.pem -pubout -outform DER -out mldsa65-public.der
-tail -c 1952 mldsa65-public.der | openssl base64 -A
-openssl pkeyutl -sign -inkey mldsa65.pem -in Update.zip -out Update.zip.mldsa65
-openssl base64 -A -in Update.zip.mldsa65
+generate_keys --mldsa-key-file ml-dsa-65.der
 ```
 
-Legacy clients continue to use the Ed25519 signature on the same feed. After
-installing an app with the ML-DSA key, Sparkle requires both archive signatures
-before extraction and selects full application updates. Keep the opt-in in
-successor bundles.
+Add the printed `SUPublicMLDSA65Key` to Info.plist and keep `SUPublicEDKey`.
+Sparkle accepts seed-only ML-DSA-65 PKCS #8 keys (RFC 9881) as DER or PEM.
+Store the private key with the same protections as the Ed25519 signing key.
+
+Use the same appcast for existing and upgraded clients. Pass the key file to
+`generate_appcast` to sign archives and deltas with both algorithms and, when
+feed signing is enabled, to sign the appcast and linked release notes.
+
+```sh
+generate_appcast --mldsa-key-file ml-dsa-65.der Updates/
+```
+
+When publishing manually, `sign_update --mldsa-key-file ml-dsa-65.der Update.zip`
+prints both enclosure attributes. The same option handles package archives and
+release-note files. Run `sign_update --mldsa-key-file ml-dsa-65.der appcast.xml`
+after editing a signed appcast. With `--verify`, supply the archive or release
+note’s ML-DSA signature via `--mldsa-signature`. Signed appcasts already contain
+both signatures.
+
+Once an app opts in, both signatures are required before archive extraction.
+Developer ID validation remains part of the install policy. Signed appcasts and
+external release notes also require both signatures when `SURequireSignedFeed`
+is enabled. ML-DSA package updates require that setting so package selection
+uses a signed appcast. Keep the opt-in enabled in successor releases.
+
+The first update still uses the trust policy in the installed app. Keep adding
+Ed25519 signatures to compatible releases for as long as Ed25519-only clients
+need a path to the current release.

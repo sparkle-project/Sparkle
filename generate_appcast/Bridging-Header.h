@@ -13,4 +13,5 @@
 #import "SUCodeSigningVerifier.h"
 #import "SPUInstallationType.h"
 #import "SUFileManager.h"
+#import "../Autoupdate/SPUMLDSAVerifier.h"
 #import "ed25519.h"

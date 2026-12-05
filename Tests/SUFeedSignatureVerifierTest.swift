@@ -9,6 +9,16 @@
 import Foundation
 import XCTest
 
+// The unit test target recompiles installer classes with distinct Objective-C names.
+func installerSignaturesForTesting(_ signatures: SUSignatures) throws -> SUSignatures {
+    let encoded = try NSKeyedArchiver.archivedData(withRootObject: signatures, requiringSecureCoding: true)
+    let decoder = try NSKeyedUnarchiver(forReadingFrom: encoded)
+    decoder.requiresSecureCoding = true
+    decoder.setClass(SUSignatures.self, forClassName: NSStringFromClass(type(of: signatures)))
+    defer { decoder.finishDecoding() }
+    return try XCTUnwrap(decoder.decodeObject(of: SUSignatures.self, forKey: NSKeyedArchiveRootObjectKey))
+}
+
 class SUFeedSignatureVerifierTest: XCTestCase {
     var privateEdKey: Data!
     var publicEdKey: Data!
@@ -128,6 +138,58 @@ class SUFeedSignatureVerifierTest: XCTestCase {
         }
     }
     
+    func testDualSignedAppcastAndReleaseNotes() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let keyURL = directory.appendingPathComponent("key.der")
+        let generatedKey = try MLDSA65SigningKey.generate(at: keyURL)
+        let key = try MLDSA65SigningKey(contentsOf: keyURL)
+        XCTAssertEqual(key.publicKey, generatedKey.publicKey)
+        XCTAssertThrowsError(try MLDSA65SigningKey.generate(at: keyURL))
+
+        let notes = Data("# Changes\n".utf8)
+        let edNotes = edSignature(data: notes, publicEdKey: publicEdKey, privateEdKey: privateEdKey)
+        let mlDsaNotes = try key.signature(for: notes).base64EncodedString()
+        let payload = Data("""
+        <rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+          <channel>
+            <item>
+              <sparkle:version>3</sparkle:version>
+              <sparkle:releaseNotesLink sparkle:edSignature="\(edNotes)" sparkle:mlDsaSignature="\(mlDsaNotes)">https://example.com/notes.md</sparkle:releaseNotesLink>
+              <enclosure url="https://example.com/update.zip"/>
+            </item>
+          </channel>
+        </rss>
+
+        """.utf8)
+
+        let signed = try signAppcast(data: payload, publicEdKey: publicEdKey, privateEdKey: privateEdKey, mlDsaKey: key)
+        var edFeed: NSString?
+        var mlDsaFeed: NSString?
+        let content = SPUExtractAppcastContentWithSignatures(signed, &edFeed, &mlDsaFeed, nil)
+        XCTAssertEqual(content, payload)
+        XCTAssertEqual(SPUExtractAppcastContent(signed, nil, nil), payload)
+        XCTAssertNotNil(mlDsaFeed)
+
+        let publicEd = publicEdKey.base64EncodedString()
+        let strict = SUSignatureVerifier(publicKeys: SUPublicKeys(ed: publicEd, dsa: nil, mlDsa65: key.publicKey))
+        let legacy = SUSignatureVerifier(publicKeys: SUPublicKeys(ed: publicEd, dsa: nil))
+        let both = SUSignatures(ed: edFeed as String?, mlDsa65: mlDsaFeed as String?, dsa: nil)
+        let edOnly = SUSignatures(ed: edFeed as String?, dsa: nil)
+        XCTAssertNoThrow(try legacy.verifyData(content, signatures: edOnly, fileKind: "appcast", verifierInformation: nil))
+        XCTAssertNoThrow(try strict.verifyData(content, signatures: both, fileKind: "appcast", verifierInformation: nil))
+        XCTAssertThrowsError(try strict.verifyData(content, signatures: edOnly, fileKind: "appcast", verifierInformation: nil))
+
+        let comparator = SUStandardVersionComparator.default
+        let resolver = SPUAppcastItemStateResolver(hostVersion: "1", applicationVersionComparator: comparator, standardVersionComparator: comparator)
+        let appcast = try SUAppcast(xmlData: content, relativeTo: nil, stateResolver: resolver, signingValidationStatus: .succeeded)
+        let notesSignatures = try installerSignaturesForTesting(XCTUnwrap(appcast.items.first?.releaseNotesSignatures))
+        XCTAssertNoThrow(try strict.verifyData(notes, signatures: notesSignatures, fileKind: "release notes", verifierInformation: nil))
+        XCTAssertThrowsError(try strict.verifyData(notes + Data([0]), signatures: notesSignatures, fileKind: "release notes", verifierInformation: nil))
+    }
+
     func testAddingSignWarningToHTMLReleaseNotes() {
         let releaseNotesURL = Bundle(for: SUFeedSignatureVerifierTest.self).url(forResource: "testreleasenotes", withExtension: "html")!
         

@@ -58,48 +58,13 @@
     return YES;
 }
 
-- (BOOL)validateRequiredArchiveSignature:(NSError * __autoreleasing *)error SPU_OBJC_DIRECT
-{
-    NSData *publicKey = _host.mlDsa65PublicKey;
-    NSData *signature = _signatures.mlDsa65Signature;
-    if (publicKey.length != SPUMLDSA65PublicKeyLength || signature == nil) {
-        if (error != NULL) {
-            *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUValidationError userInfo:@{ NSLocalizedDescriptionKey: @"The update requires a valid ML-DSA-65 public key and archive signature." }];
-        }
-        return NO;
-    }
-
-    NSData *archive = [NSData dataWithContentsOfFile:_downloadPath options:NSDataReadingMappedIfSafe error:error];
-    if (archive == nil) {
-        return NO;
-    }
-
-    if (!SPUVerifyArchiveSignature(SPUSignatureAlgorithmMLDSA65, signature.bytes, signature.length, archive.bytes, archive.length, publicKey.bytes, publicKey.length)) {
-        if (error != NULL) {
-            *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUValidationError userInfo:@{ NSLocalizedDescriptionKey: @"The update archive has an invalid ML-DSA-65 signature." }];
-        }
-        return NO;
-    }
-
-    return YES;
-}
-
 - (BOOL)validateDownloadPathWithFallbackOnCodeSigning:(BOOL)fallbackOnCodeSigning error:(NSError * __autoreleasing *)error
 {
     SUPublicKeys *publicKeys = _host.publicKeys;
     SUSignatures *signatures = _signatures;
 
-    // Apps that opt in require both archive signatures.
-    if (_host.requiresMLDSAArchiveSignature) {
-        if (publicKeys.ed25519PubKeyStatus != SUSigningInputStatusPresent) {
-            if (error != NULL) {
-                *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUInsufficientSigningError userInfo:@{ NSLocalizedDescriptionKey: @"ML-DSA archive verification also requires a valid EdDSA public key." }];
-            }
-            return NO;
-        }
-        if (![self validateRequiredArchiveSignature:error]) {
-            return NO;
-        }
+    // An opted-in app cannot bypass archive signatures through Developer ID.
+    if (publicKeys.mlDsa65PubKey != nil) {
         fallbackOnCodeSigning = NO;
     }
 
@@ -182,11 +147,11 @@
 
     if (host.requiresMLDSAArchiveSignature && (!_prevalidatedSignature
 #if SPARKLE_BUILD_PACKAGE_SUPPORT
-                                                || isPackage
+                                                || (isPackage && !host.requiresSignedAppcast)
 #endif
                                                 )) {
         if (error != NULL) {
-            *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUValidationError userInfo:@{ NSLocalizedDescriptionKey: @"ML-DSA archive verification requires a full application update with verified archive signatures." }];
+            *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUValidationError userInfo:@{ NSLocalizedDescriptionKey: @"ML-DSA requires verified archive signatures and a signed appcast for package updates." }];
         }
         return NO;
     }
@@ -231,9 +196,11 @@
         SUPublicKeys *publicKeys = host.publicKeys;
         SUPublicKeys *newPublicKeys = newHost.publicKeys;
 
-        if (host.requiresMLDSAArchiveSignature && (newHost.mlDsa65PublicKey.length != SPUMLDSA65PublicKeyLength || newPublicKeys.ed25519PubKeyStatus != SUSigningInputStatusPresent)) {
+        if (host.requiresMLDSAArchiveSignature &&
+            (newHost.mlDsa65PublicKey.length != SPUMLDSA65PublicKeyLength || newPublicKeys.ed25519PubKeyStatus != SUSigningInputStatusPresent ||
+             (host.requiresSignedAppcast && !newHost.requiresSignedAppcast))) {
             if (error != NULL) {
-                *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUValidationError userInfo:@{ NSLocalizedDescriptionKey: @"The application update must retain ML-DSA archive verification." }];
+                *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUValidationError userInfo:@{ NSLocalizedDescriptionKey: @"The application update must retain the installed app’s ML-DSA signing policy." }];
             }
             return NO;
         }

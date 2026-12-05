@@ -159,6 +159,9 @@ func printNewPublicKeyUsage(_ publicKey: Data) {
 struct GenerateKeys: ParsableCommand {
     @Option(help: ArgumentHelp("The account name to use when generating or looking up keys from your keychain. If this is not specified, a default global account is used instead. We recommend using different accounts for different organizations."))
     var account: String = "ed25519"
+
+    @Option(name: .customLong("mldsa-key-file"), help: "Create or read an ML-DSA-65 seed-only PKCS #8 key file.")
+    var mlDsaKeyFile: String?
     
     @Flag(name: .customShort("p"), help: ArgumentHelp("Looks up and just prints the existing public key stored in the Keychain."))
     var lookUpPublicKey: Bool = false
@@ -192,6 +195,10 @@ struct GenerateKeys: ParsableCommand {
         """)
     
     func validate() throws {
+        if mlDsaKeyFile != nil && (importedPrivateKeyFile != nil || exportedPrivateKeyFile != nil || account != "ed25519") {
+            throw ValidationError("--mldsa-key-file cannot be combined with EdDSA keychain options.")
+        }
+
         if lookUpPublicKey {
             guard exportedPrivateKeyFile == nil && importedPrivateKeyFile == nil else {
                 throw ValidationError("-p option cannot be provided together with -x or -f.")
@@ -204,6 +211,30 @@ struct GenerateKeys: ParsableCommand {
     }
     
     func run() throws {
+        if let mlDsaKeyFile {
+            let url = URL(fileURLWithPath: mlDsaKeyFile)
+            let key: MLDSA65SigningKey
+            if lookUpPublicKey || FileManager.default.fileExists(atPath: url.path) {
+                key = try MLDSA65SigningKey(contentsOf: url)
+            } else {
+                key = try MLDSA65SigningKey.generate(at: url)
+            }
+
+            let publicKey = key.publicKey.base64EncodedString()
+            if lookUpPublicKey {
+                print(publicKey)
+            } else {
+                print("""
+                    Add the ML-DSA-65 public key to the application's Info.plist:
+
+                        <key>SUPublicMLDSA65Key</key>
+                        <string>\(publicKey)</string>
+
+                    """)
+            }
+            return
+        }
+
         if lookUpPublicKey {
             /// Lookup mode - print just the pubkey and exit
             if let secret = findSecret(account: account) {

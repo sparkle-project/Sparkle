@@ -22,6 +22,7 @@ class DeltaUpdate {
     var dsaSignature: String?
 #endif
     var edSignature: String?
+    var mlDsaSignature: String?
     let sparkleExecutableFileSize: Int?
     let sparkleLocales: String?
 
@@ -76,6 +77,7 @@ class ArchiveItem: CustomStringConvertible {
     let appPath: URL
     let feedURL: URL?
     let publicEdKey: Data?
+    let mlDsaPublicKey: Data?
     let supportsDSA: Bool
     let requiresSignedAppcast: Bool
     let bundleIdentifier: String?
@@ -86,6 +88,7 @@ class ArchiveItem: CustomStringConvertible {
     var dsaSignature: String?
 #endif
     var edSignature: String?
+    var mlDsaSignature: String?
     var downloadUrlPrefix: URL?
     var releaseNotesURLPrefix: URL?
     var signingError: Error?
@@ -175,7 +178,7 @@ class ArchiveItem: CustomStringConvertible {
         }
     }
 
-    init(version: String, shortVersion: String?, feedURL: URL?, requiresSignedAppcast: Bool, bundleIdentifier: String?, minimumSystemVersion: String?, hardwareRequirements: String?, frameworkVersion: String?, sparkleExecutableFileSize: Int?, sparkleLocales: String?, publicEdKey: String?, supportsDSA: Bool, appPath: URL, archivePath: URL) throws {
+    init(version: String, shortVersion: String?, feedURL: URL?, requiresSignedAppcast: Bool, bundleIdentifier: String?, minimumSystemVersion: String?, hardwareRequirements: String?, frameworkVersion: String?, sparkleExecutableFileSize: Int?, sparkleLocales: String?, publicEdKey: String?, mlDsaPublicKey: Data?, supportsDSA: Bool, appPath: URL, archivePath: URL) throws {
         self.version = version
         self._shortVersion = shortVersion
         self.feedURL = feedURL
@@ -189,6 +192,7 @@ class ArchiveItem: CustomStringConvertible {
         self.archivePath = archivePath
         self.appPath = appPath
         self.supportsDSA = supportsDSA
+        self.mlDsaPublicKey = mlDsaPublicKey
         if let publicEdKey = publicEdKey {
             self.publicEdKey = Data(base64Encoded: publicEdKey)
         } else {
@@ -230,6 +234,16 @@ class ArchiveItem: CustomStringConvertible {
             }
             let shortVersion = infoPlist["CFBundleShortVersionString"] as? String
             let publicEdKey = infoPlist[SUPublicEDKeyKey] as? String
+            let mlDsaPublicKey: Data?
+            if let configuredKey = infoPlist[SUPublicMLDSA65KeyKey] {
+                guard let encoded = configuredKey as? String, let decoded = Data(base64Encoded: encoded),
+                      decoded.count == Int(SPUMLDSA65PublicKeyLength) else {
+                    throw makeError(code: .insufficientSigningError, "Invalid SUPublicMLDSA65Key in \(appPath.path)")
+                }
+                mlDsaPublicKey = decoded
+            } else {
+                mlDsaPublicKey = nil
+            }
 #if GENERATE_APPCAST_BUILD_LEGACY_DSA_SUPPORT
             let supportsDSA = infoPlist[SUPublicDSAKeyKey] != nil || infoPlist[SUPublicDSAKeyFileKey] != nil
 #else
@@ -378,6 +392,7 @@ class ArchiveItem: CustomStringConvertible {
                           sparkleExecutableFileSize: sparkleExecutableFileSize,
                           sparkleLocales: sparkleLocales,
                           publicEdKey: publicEdKey,
+                          mlDsaPublicKey: mlDsaPublicKey,
                           supportsDSA: supportsDSA,
                           appPath: appPath,
                           archivePath: archivePath)

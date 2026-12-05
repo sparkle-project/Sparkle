@@ -10,6 +10,11 @@
 
 NSData *SPUExtractAppcastContent(NSData *appcastData, NSString * _Nullable __autoreleasing * _Nullable outEdSignatureBase64, uint64_t * _Nullable outContentLength)
 {
+    return SPUExtractAppcastContentWithSignatures(appcastData, outEdSignatureBase64, nil, outContentLength);
+}
+
+NSData *SPUExtractAppcastContentWithSignatures(NSData *appcastData, NSString * _Nullable __autoreleasing * _Nullable outEdSignatureBase64, NSString * _Nullable __autoreleasing * _Nullable outMLDSASignatureBase64, uint64_t * _Nullable outContentLength)
+{
     static char feedSigningPrefix[] = "<!-- sparkle-signatures:\n";
     static char feedSigningSuffix[] = "-->";
     
@@ -37,12 +42,16 @@ NSData *SPUExtractAppcastContent(NSData *appcastData, NSString * _Nullable __aut
     }
     
     __block NSString *edSignatureBase64 = nil;
+    __block NSString *mlDsaSignatureBase64 = nil;
     __block uint64_t contentLength = 0;
     static NSString *edSignatureKey = @"edSignature:";
+    static NSString *mlDsaSignatureKey = @"mlDsaSignature:";
     static NSString *lengthKey = @"length:";
     [signingBlockString enumerateLinesUsingBlock:^(NSString * _Nonnull line, BOOL * _Nonnull __unused stop) {
         if ([line hasPrefix:edSignatureKey]) {
             edSignatureBase64 = [[line substringFromIndex:edSignatureKey.length] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+        } else if ([line hasPrefix:mlDsaSignatureKey]) {
+            mlDsaSignatureBase64 = [[line substringFromIndex:mlDsaSignatureKey.length] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
         } else if ([line hasPrefix:lengthKey]) {
             contentLength = (uint64_t)[[[line substringFromIndex:lengthKey.length] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] longLongValue];
         }
@@ -52,6 +61,10 @@ NSData *SPUExtractAppcastContent(NSData *appcastData, NSString * _Nullable __aut
         *outEdSignatureBase64 = [edSignatureBase64 copy];
     }
     
+    if (outMLDSASignatureBase64 != nil) {
+        *outMLDSASignatureBase64 = [mlDsaSignatureBase64 copy];
+    }
+
     if (outContentLength != NULL) {
         *outContentLength = contentLength;
     }

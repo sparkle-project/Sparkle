@@ -82,6 +82,9 @@ struct GenerateAppcast: ParsableCommand {
     
     @Option(name: .customLong("ed-key-file"), help: ArgumentHelp("Path to the private EdDSA key file. If not specified, the private EdDSA key will be read from the Keychain instead. '-' can be used to echo the EdDSA key from a 'secret' environment variable to the standard input stream. For example: echo \"$PRIVATE_KEY_SECRET\" | ./\(programName) --ed-key-file -", valueName: "private-EdDSA-key-file"))
     var privateEdKeyPath: String?
+
+    @Option(name: .customLong("mldsa-key-file"), help: "Path to a seed-only ML-DSA-65 PKCS #8 private key for dual-signing.")
+    var mlDsaKeyFile: String?
     
     @Flag(name: .long, help: ArgumentHelp("Disables adding a warning to signed appcast and release note files explaining that further modifications will require re-signing them. This flag has no effect if the files already have a signing warning embedded."))
     var disableSigningWarning: Bool = false
@@ -322,10 +325,14 @@ struct GenerateAppcast: ParsableCommand {
             allowNewPrivateKey = true
         }
         
-        guard let keys = loadPrivateKeys(account, privateDSAKey, privateEdKeyString, allowNewPrivateKey: allowNewPrivateKey) else {
+        guard var keys = loadPrivateKeys(account, privateDSAKey, privateEdKeyString, allowNewPrivateKey: allowNewPrivateKey) else {
             throw ExitCode(1)
         }
         
+        if let mlDsaKeyFile {
+            keys.mlDsaKey = try MLDSA65SigningKey(contentsOf: URL(fileURLWithPath: mlDsaKeyFile))
+        }
+
         do {
             let appcastsByFeed = try makeAppcasts(archivesSourceDir: archivesSourceDir, outputPathURL: outputPathURL, cacheDirectory: GenerateAppcast.cacheDirectory, keys: keys, versions: versions, maxVersionsPerBranchInFeed: maxVersionsPerBranchInFeed, newChannel: channel, newMinimumUpdateVersion: minimumUpdateVersion, majorVersion: majorVersion, maximumDeltas: maximumDeltas, deltaCompressionModeDescription: deltaCompression, deltaCompressionLevel: deltaCompressionLevel, disableNestedCodeCheck: disableNestedCodeCheck, downloadURLPrefix: downloadURLPrefix, releaseNotesURLPrefix: releaseNotesURLPrefix, verbose: verbose)
             
