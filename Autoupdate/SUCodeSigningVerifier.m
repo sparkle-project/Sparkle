@@ -320,6 +320,35 @@ static NSString * _Nullable SUTeamIdentifierFromCode(SecStaticCodeRef staticCode
     return teamIdentifier;
 }
 
++ (BOOL)mainExecutableIsAdHocSigned
+{
+    SecCodeRef code = NULL;
+    OSStatus result = SecCodeCopySelf(kSecCSDefaultFlags, &code);
+    if (result != errSecSuccess) {
+        SULog(SULogLevelError, @"Failed to get code for retrieving signing flags of main executable: %d", result);
+        return NO;
+    }
+    
+    CFDictionaryRef cfSigningInformation = NULL;
+    OSStatus copySigningInfoCode = SecCodeCopySigningInformation(code, kSecCSDefaultFlags, &cfSigningInformation);
+    
+    CFRelease(code);
+    
+    NSDictionary *signingInformation = CFBridgingRelease(cfSigningInformation);
+    
+    if (copySigningInfoCode != noErr) {
+        SULog(SULogLevelError, @"Failed to get signing information for retrieving signing flags of main executable: %d", copySigningInfoCode);
+        return NO;
+    }
+    
+    NSNumber *flags = signingInformation[(NSString *)kSecCodeInfoFlags];
+    if (flags == nil) {
+        return NO;
+    }
+    
+    return ((flags.unsignedIntValue & kSecCodeSignatureAdhoc) != 0);
+}
+
 + (BOOL)codeSignatureIsValidAtDownloadURL:(NSURL *)downloadURL andMatchesDeveloperIDTeamFromOldBundleURL:(NSURL *)oldBundleURL error:(NSError * __autoreleasing *)error
 {
     NSString *teamIdentifier = nil;

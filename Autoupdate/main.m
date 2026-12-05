@@ -9,15 +9,16 @@ int main(int __unused argc, const char __unused *argv[])
     @autoreleasepool
     {
         NSArray<NSString *> *args = [[NSProcessInfo processInfo] arguments];
-        if (args.count != 4) {
+        if (args.count != 5) {
             return EXIT_FAILURE;
         }
         
         NSString *hostBundleIdentifier = args[1];
         NSString *homeDirectory = args[2];
         NSString *userName = args[3];
+        BOOL restrictHostBundleToContainingBundle = args[4].boolValue;
         
-        AppInstaller *appInstaller = [[AppInstaller alloc] initWithHostBundleIdentifier:hostBundleIdentifier homeDirectory:homeDirectory userName:userName];
+        AppInstaller *appInstaller = [[AppInstaller alloc] initWithHostBundleIdentifier:hostBundleIdentifier homeDirectory:homeDirectory userName:userName restrictHostBundleToContainingBundle:restrictHostBundleToContainingBundle];
         [appInstaller start];
         
         // Ignore SIGTERM because we are going to catch it ourselves

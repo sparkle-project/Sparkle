@@ -108,9 +108,10 @@ static const NSTimeInterval SUTerminationRequestTargetWaitDelay = 2.0;
     
     BOOL _targetTerminated;
     BOOL _receivedTerminationRequest;
+    BOOL _restrictHostBundleToContainingBundle;
 }
 
-- (instancetype)initWithHostBundleIdentifier:(NSString *)hostBundleIdentifier homeDirectory:(NSString *)homeDirectory userName:(NSString *)userName
+- (instancetype)initWithHostBundleIdentifier:(NSString *)hostBundleIdentifier homeDirectory:(NSString *)homeDirectory userName:(NSString *)userName restrictHostBundleToContainingBundle:(BOOL)restrictHostBundleToContainingBundle
 {
     if (!(self = [super init])) {
         return nil;
@@ -119,6 +120,7 @@ static const NSTimeInterval SUTerminationRequestTargetWaitDelay = 2.0;
     _newConnectionLock = OS_UNFAIR_LOCK_INIT;
     
     _hostBundleIdentifier = [hostBundleIdentifier copy];
+    _restrictHostBundleToContainingBundle = restrictHostBundleToContainingBundle;
     
     _homeDirectory = [homeDirectory copy];
     _userName = [userName copy];
@@ -477,7 +479,25 @@ static const NSTimeInterval SUTerminationRequestTargetWaitDelay = 2.0;
                 return;
             }
             
-            NSBundle *hostBundle = [NSBundle bundleWithPath:installationData.hostBundlePath];
+            NSURL *resolvedHostBundleURL = [[NSURL fileURLWithPath:installationData.hostBundlePath isDirectory:YES] URLByResolvingSymlinksInPath];
+            if (resolvedHostBundleURL == nil) {
+                [self cleanupAndExitWithStatus:EXIT_FAILURE error:[NSError errorWithDomain:SUSparkleErrorDomain code:SPUInstallerError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"Error: Failed to resolve host bundle URL from %@", installationData.hostBundlePath] }]];
+                return;
+            }
+            
+            if (self->_restrictHostBundleToContainingBundle) {
+                // Restrict what bundles are allowed to be updated if requested
+                NSString *installerExecutablePath = NSBundle.mainBundle.executableURL.URLByResolvingSymlinksInPath.path;
+                NSArray<NSString *> *hostBundlePathComponents = resolvedHostBundleURL.pathComponents;
+                NSArray<NSString *> *installerExecutablePathComponents = installerExecutablePath.pathComponents;
+                
+                if (hostBundlePathComponents.count == 0 || hostBundlePathComponents.count >= installerExecutablePathComponents.count || [hostBundlePathComponents containsObject:@".."] || ![[installerExecutablePathComponents subarrayWithRange:NSMakeRange(0, hostBundlePathComponents.count)] isEqualToArray:hostBundlePathComponents]) {
+                    [self cleanupAndExitWithStatus:EXIT_FAILURE error:[NSError errorWithDomain:SUSparkleErrorDomain code:SPUInstallerError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"Error: Refusing to update host bundle %@ because it does not contain %@", resolvedHostBundleURL.path, installerExecutablePath] }]];
+                    return;
+                }
+            }
+            
+            NSBundle *hostBundle = [NSBundle bundleWithURL:resolvedHostBundleURL];
             
             NSString *bundleIdentifier = hostBundle.bundleIdentifier;
             if (bundleIdentifier == nil || ![bundleIdentifier isEqualToString:self->_hostBundleIdentifier]) {
