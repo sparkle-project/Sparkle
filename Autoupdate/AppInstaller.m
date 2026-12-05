@@ -299,12 +299,8 @@ static const NSTimeInterval SUTerminationRequestTargetWaitDelay = 2.0;
                     success = NO;
                 } else {
                     // Falling back on code signing for prevalidation requires SUVerifyUpdateBeforeExtraction,
-                    // SURequireSignedFeed is off or SUSignedFeedFailureExpirationInterval is not zero,
-                    // the update is a regular app update, and not a delta update
-                    NSNumber *signedFeedFailureExpirationInterval = [_host doubleNumberForInfoDictionaryKey:SUSignedFeedFailureExpirationIntervalKey];
-                    BOOL signedFeedFailuresNeverExpire = _host.requiresSignedAppcast && signedFeedFailureExpirationInterval != nil && fpclassify(signedFeedFailureExpirationInterval.doubleValue) == FP_ZERO;
-
-                    BOOL fallbackOnCodeSigning = (verifyBeforeExtraction && !archiveTypeMustValidateBeforeExtraction && [_installationType isEqualToString:SPUInstallationTypeApplication] && !signedFeedFailuresNeverExpire);
+                    // key rotation is allowed, the update is a regular app update, and not a delta update
+                    BOOL fallbackOnCodeSigning = (verifyBeforeExtraction && !archiveTypeMustValidateBeforeExtraction && [_installationType isEqualToString:SPUInstallationTypeApplication] && _host.allowsKeyRotationBeforeExtraction);
                     
                     success = [_updateValidator validateDownloadPathWithFallbackOnCodeSigning:fallbackOnCodeSigning error:&prevalidationError];
                 }
