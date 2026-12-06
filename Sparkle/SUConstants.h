@@ -49,6 +49,7 @@ extern NSString *const SUPublicEDKeyKey;
 extern NSString *const SURequireSignedFeedKey;
 extern NSString *const SURequireFeedBundleIdentifierKey;
 extern NSString *const SUVerifyUpdateBeforeExtractionKey;
+extern NSString *const SUAllowsKeyRotationBeforeExtractionKey;
 extern NSString *const SUAutomaticallyUpdateKey;
 extern NSString *const SUAllowsAutomaticUpdatesKey;
 extern NSString *const SUEnableAutomaticChecksKey;
