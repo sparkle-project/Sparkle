@@ -74,6 +74,7 @@ NSString *const SUUpdaterAppcastNotificationKey = @"SUUpdaterAppCastNotification
     BOOL _loggedNoSecureKeyWarning;
     BOOL _loggedUpdateSecurityPolicyWarning;
     BOOL _loggedFeedBundleIdentifierWarning;
+    BOOL _loggedJavaScriptWithoutSignedFeedWarning;
     BOOL _updatingMainBundle;
 }
 
@@ -404,9 +405,14 @@ NSString *const SUUpdaterAppcastNotificationKey = @"SUUpdaterAppCastNotification
         }
 
         if (!_loggedFeedBundleIdentifierWarning && requiresSignedFeed && ![_host boolForInfoDictionaryKey:SURequireFeedBundleIdentifierKey]) {
-            SULog(SULogLevelDefault, @"Warning: %@ is enabled but %@ is not enabled for %@. For increased security, please consider enabling %@ and adding a %@ element to your signed feed. Visit Sparkle's documentation for more information: https://sparkle-project.org/documentation/#3-segue-for-security-concerns.", SURequireSignedFeedKey, SURequireFeedBundleIdentifierKey, hostName, SURequireFeedBundleIdentifierKey, SUAppcastElementBundleIdentifier);
 
             _loggedFeedBundleIdentifierWarning = YES;
+        }
+
+        if (!_loggedJavaScriptWithoutSignedFeedWarning && !requiresSignedFeed && [_host boolForInfoDictionaryKey:SUEnableJavaScriptKey]) {
+            SULog(SULogLevelError, @"Warning: %@ is enabled but %@ is not enabled for %@. For security reasons, it is strongly recommended to enable %@ if JavaScript is enabled for release notes. Visit Sparkle's documentation for more information: https://sparkle-project.org/documentation/customization/", SUEnableJavaScriptKey, SURequireSignedFeedKey, hostName, SURequireSignedFeedKey);
+
+            _loggedJavaScriptWithoutSignedFeedWarning = YES;
         }
     }
     
