@@ -26,6 +26,7 @@
 #import "SPUAppcastItemStateResolver.h"
 #import "SPUAppcastItemStateResolver+Private.h"
 #import "SPUAppcastItemState.h"
+#import "SPUInstallationType.h"
 #import "SUSignatureVerifier.h"
 #import "SPUExtractSignedFeed.h"
 #import "SUSignatures.h"
@@ -40,6 +41,8 @@
 
 @interface SUAppcastDriver () <SPUDownloadDriverDelegate>
 @end
+
+static BOOL loggedPackageUpdateWithUnsignedFeedWarning = NO;
 
 @implementation SUAppcastDriver
 {
@@ -262,6 +265,13 @@
     
     // Check if we found a new suitable update
     if ([self isItemNewer:finalPrimaryItem]) {
+        SUAppcastItem *regularItem = (finalSecondaryItem != nil) ? finalSecondaryItem : finalPrimaryItem;
+        if (!loggedPackageUpdateWithUnsignedFeedWarning && regularItem.signingValidationStatus == SPUAppcastSigningValidationStatusSkipped && ![regularItem.installationType isEqualToString:SPUInstallationTypeApplication] && [_host.bundle isEqualTo:[NSBundle mainBundle]]) {
+            SULog(SULogLevelError, @"Warning: Found a package based update for %@ but the feed is not signed. It is strongly recommended to enable %@ and sign your feed when distributing package based updates. Signing feeds is also strongly recommended for any other apps that use the same Sparkle signing keys. Visit Sparkle's documentation for more information: https://sparkle-project.org/documentation#signing-feeds", _host.name, SURequireSignedFeedKey);
+            
+            loggedPackageUpdateWithUnsignedFeedWarning = YES;
+        }
+        
         [delegate didFindValidUpdateWithAppcastItem:finalPrimaryItem secondaryAppcastItem:finalSecondaryItem];
         return;
     }
