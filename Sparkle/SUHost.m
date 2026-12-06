@@ -273,6 +273,21 @@ static void *SUHostObservableContext = &SUHostObservableContext;
     return [self boolForInfoDictionaryKey:SURequireFeedBundleIdentifierKey];
 }
 
+- (BOOL)allowsKeyRotationBeforeExtraction
+{
+    // If a feed is signed and disables failure expiration fallback,
+    // then the developer must have the Sparkle keys to be able to sign both the feed & update.
+    if (self.requiresSignedAppcast) {
+        NSNumber *signedFeedFailureExpirationInterval = [self doubleNumberForInfoDictionaryKey:SUSignedFeedFailureExpirationIntervalKey];
+        if (signedFeedFailureExpirationInterval != nil && fpclassify(signedFeedFailureExpirationInterval.doubleValue) == FP_ZERO) {
+            return NO;
+        }
+    }
+
+    NSNumber *allowsKeyRotation = [self boolNumberForInfoDictionaryKey:SUAllowsKeyRotationBeforeExtractionKey];
+    return (allowsKeyRotation == nil || allowsKeyRotation.boolValue);
+}
+
 - (SUPublicKeys *)publicKeys
 {
     return [[SUPublicKeys alloc] initWithEd:[self publicEDKey]

@@ -387,6 +387,14 @@ NSString *const SUUpdaterAppcastNotificationKey = @"SUUpdaterAppCastNotification
 
         return NO;
     }
+    
+    if (!_host.allowsKeyRotationBeforeExtraction && ![_host boolForInfoDictionaryKey:SUVerifyUpdateBeforeExtractionKey]) {
+        if (error != NULL) {
+            *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUInvalidUpdaterError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"%@ needs to be enabled if %@ is disabled for %@. Visit Sparkle's documentation for more information: https://sparkle-project.org/documentation/customization/", SUVerifyUpdateBeforeExtractionKey, SUAllowsKeyRotationBeforeExtractionKey, hostName] }];
+        }
+
+        return NO;
+    }
 
     if (_updatingMainBundle) {
         if (!_loggedUpdateSecurityPolicyWarning && mainBundleHost.hasUpdateSecurityPolicy) {
