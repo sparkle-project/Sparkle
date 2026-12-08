@@ -2,10 +2,10 @@
 import PackageDescription
 
 // Version is technically not required here, SPM doesn't check
-let version = "2.11.0-beta.1"
+let version = "2.11.0-beta.2"
 // Tag is required to point towards the right asset. SPM requires the tag to follow semantic versioning to be able to resolve it.
-let tag = "2.11.0-beta.1"
-let checksum = "584825d2ca202cea34bbe6442c2c3c227030e5fd042dc1dff2b51060cf79c141"
+let tag = "2.11.0-beta.2"
+let checksum = "da5d7a3e7332ae354bfef3f091ae3aa7d018d93799b9aba2f1b601b1b263f2e0"
 let url = "https://github.com/sparkle-project/Sparkle/releases/download/\(tag)/Sparkle-for-Swift-Package-Manager.zip"
 
 let package = Package(
