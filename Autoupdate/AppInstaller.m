@@ -473,6 +473,13 @@ static const NSTimeInterval SUDisplayProgressTimeDelay = 0.7;
                 return;
             }
             
+            SUHost *host = [[SUHost alloc] initWithBundle:hostBundle];
+            
+            if (![installationType isEqualToString:SPUInstallationTypeApplication] && !host.allowsPackageUpdates) {
+                [self cleanupAndExitWithStatus:EXIT_FAILURE error:[NSError errorWithDomain:SUSparkleErrorDomain code:SPUInstallerError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"Error: Refusing to install %@ update because %@ is disabled for %@", installationType, SUAllowsPackageUpdatesKey, host.name] }]];
+                return;
+            }
+            
             // This will be important later
             if (installationData.relaunchPath == nil) {
                 [self cleanupAndExitWithStatus:EXIT_FAILURE error:[NSError errorWithDomain:SUSparkleErrorDomain code:SPUInstallerError userInfo:@{ NSLocalizedDescriptionKey: @"Error: Failed to obtain relaunch path from installation data" }]];
@@ -650,7 +657,7 @@ static const NSTimeInterval SUDisplayProgressTimeDelay = 0.7;
             self->_updateDirectoryPath = cacheInstallationPath;
             self->_extractionDirectory = extractionDirectory;
             self->_decryptionPassword = installationData.decryptionPassword;
-            self->_host = [[SUHost alloc] initWithBundle:hostBundle];
+            self->_host = host;
             self->_verifierInformation = [[SPUVerifierInformation alloc] initWithExpectedVersion:installationData.expectedVersion expectedContentLength:installationData.expectedContentLength];
             
             [self extractAndInstallUpdate];

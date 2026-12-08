@@ -42,7 +42,9 @@
 @interface SUAppcastDriver () <SPUDownloadDriverDelegate>
 @end
 
+#if SPARKLE_BUILD_PACKAGE_SUPPORT
 static BOOL loggedPackageUpdateWithUnsignedFeedWarning = NO;
+#endif
 
 @implementation SUAppcastDriver
 {
@@ -265,13 +267,25 @@ static BOOL loggedPackageUpdateWithUnsignedFeedWarning = NO;
     
     // Check if we found a new suitable update
     if ([self isItemNewer:finalPrimaryItem]) {
+#if SPARKLE_BUILD_PACKAGE_SUPPORT
         SUAppcastItem *regularItem = (finalSecondaryItem != nil) ? finalSecondaryItem : finalPrimaryItem;
-        if (!loggedPackageUpdateWithUnsignedFeedWarning && regularItem.signingValidationStatus == SPUAppcastSigningValidationStatusSkipped && ![regularItem.installationType isEqualToString:SPUInstallationTypeApplication] && [_host.bundle isEqualTo:[NSBundle mainBundle]]) {
-            SULog(SULogLevelError, @"Warning: Found a package based update for %@ but the feed is not signed. It is strongly recommended to enable %@ and sign your feed when distributing package based updates. Signing feeds is also strongly recommended for any other apps that use the same Sparkle signing keys. Visit Sparkle's documentation for more information: https://sparkle-project.org/documentation#signing-feeds", _host.name, SURequireSignedFeedKey);
+        BOOL packageUpdate = ![regularItem.installationType isEqualToString:SPUInstallationTypeApplication];
+        
+        if (packageUpdate && !_host.allowsPackageUpdates) {
+            NSError *packageUpdateError = [NSError errorWithDomain:SUSparkleErrorDomain code:SUAppcastParseError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"The update %@ is rejected because it is a package based update and %@ is disabled for %@.", regularItem.displayVersionString, SUAllowsPackageUpdatesKey, _host.name] }];
+            
+            [delegate didFailToFetchAppcastWithError:[NSError errorWithDomain:SUSparkleErrorDomain code:SUAppcastParseError userInfo:@{ NSLocalizedDescriptionKey: SULocalizedStringFromTableInBundle(@"An error occurred while parsing the update feed.", SPARKLE_TABLE, SUSparkleBundle(), nil), NSUnderlyingErrorKey: packageUpdateError }]];
+            
+            return;
+        }
+        
+        if (packageUpdate && !loggedPackageUpdateWithUnsignedFeedWarning && regularItem.signingValidationStatus == SPUAppcastSigningValidationStatusSkipped && [_host.bundle isEqualTo:[NSBundle mainBundle]]) {
+            SULog(SULogLevelError, @"Warning: Found a package based update for %@ but the feed is not signed. It is strongly recommended to enable %@ and sign your feed when distributing package based updates. Other products that use the same Sparkle signing keys should also sign their feeds, or set %@ to NO if they do not distribute package based updates. Visit Sparkle's documentation for more information: https://sparkle-project.org/documentation#signing-feeds", _host.name, SURequireSignedFeedKey, SUAllowsPackageUpdatesKey);
             
             loggedPackageUpdateWithUnsignedFeedWarning = YES;
         }
         
+#endif
         [delegate didFindValidUpdateWithAppcastItem:finalPrimaryItem secondaryAppcastItem:finalSecondaryItem];
         return;
     }

@@ -37,6 +37,7 @@ NSString *const SURequireSignedFeedKey = @"SURequireSignedFeed";
 NSString *const SURequireFeedBundleIdentifierKey = @"SURequireFeedBundleIdentifier";
 NSString *const SUVerifyUpdateBeforeExtractionKey = @"SUVerifyUpdateBeforeExtraction";
 NSString *const SUAllowsKeyRotationBeforeExtractionKey = @"SUAllowsKeyRotationBeforeExtraction";
+NSString *const SUAllowsPackageUpdatesKey = @"SUAllowsPackageUpdates";
 NSString *const SUAutomaticallyUpdateKey = @"SUAutomaticallyUpdate";
 NSString *const SUAllowsAutomaticUpdatesKey = @"SUAllowsAutomaticUpdates";
 NSString *const SUEnableSystemProfilingKey = @"SUEnableSystemProfiling";

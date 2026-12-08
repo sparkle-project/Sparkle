@@ -266,6 +266,12 @@ static void *SUHostObservableContext = &SUHostObservableContext;
     return (allowsKeyRotation == nil || allowsKeyRotation.boolValue);
 }
 
+- (BOOL)allowsPackageUpdates
+{
+    NSNumber *allowsPackageUpdates = [self boolNumberForInfoDictionaryKey:SUAllowsPackageUpdatesKey];
+    return (allowsPackageUpdates == nil || allowsPackageUpdates.boolValue);
+}
+
 - (SUPublicKeys *)publicKeys
 {
     return [[SUPublicKeys alloc] initWithEd:[self publicEDKey]
