@@ -647,6 +647,13 @@
 			remoteGlobalIDString = 724BB3921D333832005D534A;
 			remoteInfo = SparkleInstallerStatus;
 		};
+		7228797030C9173600A0E573 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0867D690FE84028FC02AAC07 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7228792530C8FF5600A0E573;
+			remoteInfo = mldsa87;
+		};
 		725148E8266D918900247C9C /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 0867D690FE84028FC02AAC07 /* Project object */;
@@ -1666,6 +1673,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				7228796D30C912D300A0E573 /* libmldsa87.a in Frameworks */,
 				727DBAE726B5C47800111F0C /* ArgumentParser in Frameworks */,
 				EA1E286A22B6653D004AA304 /* libed25519.a in Frameworks */,
 			);
@@ -3027,6 +3035,7 @@
 			buildRules = (
 			);
 			dependencies = (
+				7228797130C9173600A0E573 /* PBXTargetDependency */,
 				72CCCC1B287B3D9000E7156B /* PBXTargetDependency */,
 			);
 			name = generate_keys;
@@ -3926,6 +3935,11 @@
 			isa = PBXTargetDependency;
 			target = 724BB3921D333832005D534A /* SparkleInstallerStatus */;
 			targetProxy = 7218EC342623ED97008FECF3 /* PBXContainerItemProxy */;
+		};
+		7228797130C9173600A0E573 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 7228792530C8FF5600A0E573 /* mldsa87 */;
+			targetProxy = 7228797030C9173600A0E573 /* PBXContainerItemProxy */;
 		};
 		725148E9266D918900247C9C /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;

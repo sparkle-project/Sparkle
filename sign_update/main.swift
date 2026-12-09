@@ -30,7 +30,7 @@ func findKeysInKeychain(account: String) throws -> (Data, Data) {
             throw ExitCode.failure
         }
         
-        guard let (privateKey, publicKey) = decodePrivateAndPublicKeys(secret: secret) else {
+        guard let (privateKey, publicKey) = decodePrivateAndPublicEdKeys(secret: secret) else {
             print("ERROR! Key pair data stored in keychain has \(secret.count) bytes which is invalid")
             throw ExitCode.failure
         }
@@ -72,12 +72,12 @@ func findKeys(inString secretBase64String: String, allowNewFormat: Bool) throws 
         throw ExitCode.failure
     }
     
-    guard allowNewFormat || !secretUsesRegularSeed(secret: secret) else {
+    guard allowNewFormat || !secretUsesRegularEdSeed(secret: secret) else {
         print("ERROR! Specifying private key as an argument is no longer supported.")
         throw ExitCode.failure
     }
     
-    guard let (privateKey, publicKey) = decodePrivateAndPublicKeys(secret: secret) else {
+    guard let (privateKey, publicKey) = decodePrivateAndPublicEdKeys(secret: secret) else {
         print("ERROR! Imported key must be 64 bytes or 96 bytes (for the older format) decoded. Instead it is \(secret.count) bytes decoded.")
         throw ExitCode.failure
     }

@@ -10,7 +10,10 @@ import Foundation
 import Security
 import ArgumentParser
 
-let PRIVATE_KEY_LABEL = "Private key for signing Sparkle updates"
+let PRIVATE_KEY_LABEL = "Private key for signing Sparkle updates (PQC)"
+let LEGACY_PRIVATE_KEY_LABEL = "Private key for signing Sparkle updates"
+let DEFAULT_ACCOUNT = "default"
+let LEGACY_DEFAULT_ACCOUNT = "ed25519"
 
 private func commonKeychainItemAttributes(account: String) -> [String: Any] {
     /// Attributes used for both adding a new item and matching an existing one.
@@ -40,23 +43,27 @@ private func failure(_ message: String) -> Never {
     exit(1)
 }
 
-func findSecret(account: String) -> Data? {
+private func corruptItemFailure() -> Never {
+    failure("""
+        Item found, but is corrupt or has been overwritten!
+
+        Please delete the existing item from the keychain and try again.
+        """)
+}
+
+func findKeychainItemData(account: String) -> Data? {
     var item: CFTypeRef?
     let res = SecItemCopyMatching(commonKeychainItemAttributes(account: account).merging([
         /// Return a matched item's value as a CFData object.
         kSecReturnData as String: kCFBooleanTrue!,
     ], uniquingKeysWith: { $1 }) as CFDictionary, &item)
-    
+
     switch res {
         case errSecSuccess:
-            if let secret = (item as? Data).flatMap({ Data(base64Encoded: $0) }) {
-                return secret
+            if let data = item as? Data {
+                return data
             } else {
-                failure("""
-                    Item found, but is corrupt or has been overwritten!
-
-                    Please delete the existing item from the keychain and try again.
-                    """)
+                corruptItemFailure()
             }
         case errSecItemNotFound:
             return nil
@@ -89,6 +96,32 @@ func findSecret(account: String) -> Data? {
     exit(1)
 }
 
+enum StoredKey {
+    case legacy(secret: Data)
+    case bundle(PrivateKeyBundle)
+}
+
+func findStoredKey(account: String) -> StoredKey? {
+    guard let data = findKeychainItemData(account: account) else {
+        return nil
+    }
+
+    if isEncodedPrivateKeyBundle(data) {
+        guard let pem = String(data: data, encoding: .utf8),
+              let bundle = decodePrivateKeyBundle(pem) else {
+            corruptItemFailure()
+        }
+
+        return .bundle(bundle)
+    }
+
+    guard let edSecret = Data(base64Encoded: data) else {
+        corruptItemFailure()
+    }
+
+    return .legacy(secret: edSecret)
+}
+
 func generatePublicKeyAndSeed() -> (publicEdKey: Data, seed: Data) {
     var seed = Array<UInt8>(repeating: 0, count: 32)
     var publicEdKey = Array<UInt8>(repeating: 0, count: 32)
@@ -102,7 +135,49 @@ func generatePublicKeyAndSeed() -> (publicEdKey: Data, seed: Data) {
     return (Data(publicEdKey), Data(seed))
 }
 
+func generateMLDSASeed() -> Data {
+    var seed = Data(count: Int(MLDSA_SEEDBYTES))
+    let status = seed.withUnsafeMutableBytes { seedBytes in
+        SecRandomCopyBytes(kSecRandomDefault, seedBytes.count, seedBytes.baseAddress!)
+    }
+    guard status == errSecSuccess else {
+        failure("Unable to initialize random seed. Try restarting your computer.")
+    }
+    return seed
+}
+
+func mldsaPublicKey(seed: Data) -> Data {
+    var publicKey = Array<UInt8>(repeating: 0, count: Int(MLDSA87_PUBLICKEYBYTES))
+    var secretKey = Array<UInt8>(repeating: 0, count: Int(MLDSA87_SECRETKEYBYTES))
+    defer {
+        secretKey.withUnsafeMutableBytes { secretKeyBytes in
+            _ = memset_s(secretKeyBytes.baseAddress, secretKeyBytes.count, 0, secretKeyBytes.count)
+        }
+    }
+
+    let result = seed.withUnsafeBytes { seedBytes in
+        mldsa_sparkle_keypair_internal(&publicKey, &secretKey, seedBytes.bindMemory(to: UInt8.self).baseAddress!)
+    }
+    guard result == 0 else {
+        failure("Unable to derive ML-DSA key pair (error \(result)).")
+    }
+
+    return Data(publicKey)
+}
+
 func storeSecret(account: String, publicEdKey: Data, secret: Data) {
+    addKeychainItem(account: account, comment: "Public key (SUPublicEDKey value) for this key is:\n\n\(publicEdKey.base64EncodedString())", label: LEGACY_PRIVATE_KEY_LABEL, value: secret.base64EncodedData())
+}
+
+func storeKeyBundle(account: String, edSecret: Data, mldsaSeed: Data, publicEdKey: Data, publicMLDSAKey: Data) {
+    guard let pem = encodePrivateKeyBundle(PrivateKeyBundle(edSecret: edSecret, mldsaSeed: mldsaSeed)) else {
+        failure("Unable to encode private keys.")
+    }
+
+    addKeychainItem(account: account, comment: "Public keys for this key are:\n\nSUPublicEDKey:\n\(publicEdKey.base64EncodedString())\n\nSUPublicMLDSAKey:\n\(publicMLDSAKey.base64EncodedString())", label: PRIVATE_KEY_LABEL, value: Data(pem.utf8))
+}
+
+private func addKeychainItem(account: String, comment: String, label: String, value: Data) {
     let query = commonKeychainItemAttributes(account: account).merging([
         /// Mark the new item as sensitive (requires keychain password to export - e.g. a private key).
         kSecAttrIsSensitive as String: kCFBooleanTrue!,
@@ -112,16 +187,16 @@ func storeSecret(account: String, publicEdKey: Data, secret: Data) {
         kSecAttrIsPermanent as String: kCFBooleanTrue!,
 
         /// The label of the new item (shown as its name/title in Keychain Access).
-        kSecAttrLabel       as String: PRIVATE_KEY_LABEL,
+        kSecAttrLabel       as String: label,
 
         /// A comment regarding the item's content (can be viewed in Keychain Access; we give the public key here).
-        kSecAttrComment     as String: "Public key (SUPublicEDKey value) for this key is:\n\n\(Data(publicEdKey).base64EncodedString())",
+        kSecAttrComment     as String: comment,
 
         /// A short description of the item's contents (shown as "kind" in Keychain Access").
         kSecAttrDescription as String: "private key",
 
         /// The actual data content of the new item.
-        kSecValueData       as String: secret.base64EncodedData() as CFData
+        kSecValueData       as String: value as CFData
     
     ], uniquingKeysWith: { $1 }) as CFDictionary
     
@@ -152,21 +227,136 @@ func printNewPublicKeyUsage(_ publicKey: Data) {
         
             <key>SUPublicEDKey</key>
             <string>\(publicKey.base64EncodedString())</string>
-        
+
         """)
+}
+
+func printPreExistingPublicKeyUsage(_ publicKey: Data) {
+    print("""
+        A pre-existing signing key was found. This is how it should appear in your Info.plist:
+
+            <key>SUPublicEDKey</key>
+            <string>\(publicKey.base64EncodedString())</string>
+
+        """)
+}
+
+func printNewPublicKeysUsage(publicEdKey: Data, publicMLDSAKey: Data) {
+    print("""
+        A key has been generated and saved in your keychain. Add the `SUPublicEDKey` and
+        `SUPublicMLDSAKey` keys to the Info.plist of your app. They should appear like this:
+
+            <key>SUPublicEDKey</key>
+            <string>\(publicEdKey.base64EncodedString())</string>
+            <key>SUPublicMLDSAKey</key>
+            <string>\(publicMLDSAKey.base64EncodedString())</string>
+
+        """)
+}
+
+func printPreExistingPublicKeysUsage(publicEdKey: Data, publicMLDSAKey: Data) {
+    print("""
+        A pre-existing signing key was found. This is how it should appear in your Info.plist:
+
+            <key>SUPublicEDKey</key>
+            <string>\(publicEdKey.base64EncodedString())</string>
+            <key>SUPublicMLDSAKey</key>
+            <string>\(publicMLDSAKey.base64EncodedString())</string>
+
+        """)
+}
+
+func readPromptLine(_ message: String) -> String? {
+    print(message, terminator: "")
+    fflush(stdout)
+    return readLine()?.trimmingCharacters(in: .whitespacesAndNewlines)
+}
+
+func promptForNewAccountName(sourceAccount: String) -> String {
+    while true {
+        guard let name = readPromptLine("Enter the new account name: ") else {
+            failure("Migration canceled.")
+        }
+
+        if name.isEmpty {
+            continue
+        }
+
+        if name == sourceAccount {
+            print("The new account name must be different from \"\(sourceAccount)\".")
+            continue
+        }
+
+        if findKeychainItemData(account: name) != nil {
+            print("A key already exists for the account \"\(name)\". Please choose a different name.")
+            continue
+        }
+
+        return name
+    }
+}
+
+func offerMigration(sourceAccount: String, secret: Data, destinationAccount: String?) {
+    guard let (_, publicEdKey) = decodePrivateAndPublicEdKeys(secret: secret) else {
+        failure("Stored private key must be 32 or 96 bytes (for the older format) decoded. Instead it is \(secret.count) bytes decoded.")
+    }
+
+    guard isatty(STDIN_FILENO) != 0 else {
+        printPreExistingPublicKeyUsage(publicEdKey)
+        print("Note: The signing key for the account \"\(sourceAccount)\" can be migrated to include an ML-DSA key. Run this tool from a terminal to migrate it.")
+        return
+    }
+
+    let destinationDescription = destinationAccount.map { "the account \"\($0)\"" } ?? "a new account"
+    print("""
+        A signing key for the account \"\(sourceAccount)\" was found that does not include an ML-DSA key.
+
+        Migrating will copy your existing EdDSA key together with a newly generated ML-DSA key into
+        \(destinationDescription). The existing key for the account \"\(sourceAccount)\" will be left unchanged.
+
+        """)
+
+    guard let answer = readPromptLine("Migrate now? [y/N] "), ["y", "yes"].contains(answer.lowercased()) else {
+        print("")
+        printPreExistingPublicKeyUsage(publicEdKey)
+        return
+    }
+
+    let newAccount = destinationAccount ?? promptForNewAccountName(sourceAccount: sourceAccount)
+
+    let mldsaSeed = generateMLDSASeed()
+    let publicMLDSAKey = mldsaPublicKey(seed: mldsaSeed)
+
+    storeKeyBundle(account: newAccount, edSecret: secret, mldsaSeed: mldsaSeed, publicEdKey: publicEdKey, publicMLDSAKey: publicMLDSAKey)
+
+    print("\nMigrated signing key to the account \"\(newAccount)\".\n")
+
+    printNewPublicKeysUsage(publicEdKey: publicEdKey, publicMLDSAKey: publicMLDSAKey)
+}
+
+enum KeyType: String, ExpressibleByArgument, CaseIterable {
+    case eddsa
+    case mldsa
 }
 
 struct GenerateKeys: ParsableCommand {
     @Option(help: ArgumentHelp("The account name to use when generating or looking up keys from your keychain. If this is not specified, a default global account is used instead. We recommend using different accounts for different organizations."))
-    var account: String = "ed25519"
-    
-    @Flag(name: .customShort("p"), help: ArgumentHelp("Looks up and just prints the existing public key stored in the Keychain."))
+    var account: String?
+
+    private var legacyAccount: String {
+        return account ?? LEGACY_DEFAULT_ACCOUNT
+    }
+
+    @Flag(name: .customShort("p"), help: ArgumentHelp("Looks up and just prints the existing public key stored in the Keychain. The EdDSA public key is printed unless a different key type is specified with -k."))
     var lookUpPublicKey: Bool = false
-    
-    @Option(name: .customShort("x"), help: ArgumentHelp("Exports your private key from your login keychain and writes it to private-key-file. Note the contents of this sensitive exported file are the same as the password to the \"\(PRIVATE_KEY_LABEL)\" item in your keychain. For advanced usage if the private key is generated in the new format (i.e. the key file after base64 decoding is 32 bytes), then the exported key file is the base64 encoding of the private seed. The seed can be used to create the private/public keypair with other tools that support EdDSA signing.", valueName: "private-key-file"))
+
+    @Option(name: [.customShort("k"), .customLong("key-type")], help: ArgumentHelp("The type of public key to print with -p: \(KeyType.eddsa.rawValue) (default) or \(KeyType.mldsa.rawValue).", valueName: "key-type"))
+    var keyType: KeyType?
+
+    @Option(name: .customShort("x"), help: ArgumentHelp("Exports your private keys from your login keychain and writes them to private-key-file. If no account is specified, the \"\(DEFAULT_ACCOUNT)\" account is exported, or the older \"\(LEGACY_DEFAULT_ACCOUNT)\" account if it does not exist. If the private keys contain MLDSA key, the format is like PKCS#8 containing EdDSA and ML-DSA keys.", valueName: "private-key-file"))
     var exportedPrivateKeyFile: String?
     
-    @Option(name: .customShort("f"), help: ArgumentHelp("Imports the private key from private-key-file into your keychain instead of generating a new key. This file has likely been exported via -x option from another machine. Any existing \"\(PRIVATE_KEY_LABEL)\" items listed in Keychain Access may need to be removed manually first before proceeding.", valueName: "private-key-file"))
+    @Option(name: .customShort("f"), help: ArgumentHelp("Imports the private keys from private-key-file into your keychain instead of generating a new key. This file has likely been exported via -x option from another machine. If no account is specified, a file containing EdDSA and ML-DSA keys is imported into the \"\(DEFAULT_ACCOUNT)\" account, and an older EdDSA-only key file is imported into the \"\(LEGACY_DEFAULT_ACCOUNT)\" account. Importing fails if a key already exists for that account.", valueName: "private-key-file"))
     var importedPrivateKeyFile: String?
     
     static var configuration: CommandConfiguration = CommandConfiguration(
@@ -192,6 +382,10 @@ struct GenerateKeys: ParsableCommand {
         """)
     
     func validate() throws {
+        guard keyType == nil || lookUpPublicKey else {
+            throw ValidationError("-k option can only be provided together with -p.")
+        }
+
         if lookUpPublicKey {
             guard exportedPrivateKeyFile == nil && importedPrivateKeyFile == nil else {
                 throw ValidationError("-p option cannot be provided together with -x or -f.")
@@ -203,16 +397,41 @@ struct GenerateKeys: ParsableCommand {
         }
     }
     
+    private func findExistingStoredKey() -> (account: String, storedKey: StoredKey) {
+        if let account = account {
+            guard let accountStoredKey = findStoredKey(account: account) else {
+                failure("No existing signing key found!")
+            }
+            return (account, accountStoredKey)
+        } else if let defaultStoredKey = findStoredKey(account: DEFAULT_ACCOUNT) {
+            return (DEFAULT_ACCOUNT, defaultStoredKey)
+        } else if let legacyStoredKey = findStoredKey(account: LEGACY_DEFAULT_ACCOUNT) {
+            return (LEGACY_DEFAULT_ACCOUNT, legacyStoredKey)
+        } else {
+            failure("No existing signing key found!")
+        }
+    }
+
     func run() throws {
         if lookUpPublicKey {
             /// Lookup mode - print just the pubkey and exit
-            if let secret = findSecret(account: account) {
-                guard let (_, pubKey) = decodePrivateAndPublicKeys(secret: secret) else {
+            let (storedKeyAccount, storedKey) = findExistingStoredKey()
+
+            switch (keyType ?? .eddsa, storedKey) {
+            case let (.eddsa, .bundle(bundle)):
+                guard let (_, publicEdKey) = decodePrivateAndPublicEdKeys(secret: bundle.edSecret) else {
+                    corruptItemFailure()
+                }
+                print(publicEdKey.base64EncodedString())
+            case let (.eddsa, .legacy(secret)):
+                guard let (_, publicEdKey) = decodePrivateAndPublicEdKeys(secret: secret) else {
                     failure("Stored private key must be 32 or 96 bytes (for the older format) decoded. Instead it is \(secret.count) bytes decoded.")
                 }
-                print(pubKey.base64EncodedString())
-            } else {
-                failure("No existing signing key found!")
+                print(publicEdKey.base64EncodedString())
+            case let (.mldsa, .bundle(bundle)):
+                print(mldsaPublicKey(seed: bundle.mldsaSeed).base64EncodedString())
+            case (.mldsa, .legacy):
+                failure("The signing key for the account \"\(storedKeyAccount)\" does not include an ML-DSA key. Run this tool without -p from a terminal to migrate it.")
             }
         } else if let exportedPrivateKeyFile = exportedPrivateKeyFile {
             /// Export mode - export the key-pair file from the user's keychain
@@ -220,13 +439,22 @@ struct GenerateKeys: ParsableCommand {
             if let reachable = try? exportURL.checkResourceIsReachable(), reachable {
                 failure("private-key-file already exists: \(exportURL.path)")
             }
-            
-            guard let secret = findSecret(account: account) else {
-                failure("No existing signing key found!")
+
+            let (_, storedKey) = findExistingStoredKey()
+
+            let exportedContents: String
+            switch storedKey {
+            case let .bundle(bundle):
+                guard let pem = encodePrivateKeyBundle(bundle) else {
+                    failure("Unable to encode private keys.")
+                }
+                exportedContents = pem
+            case let .legacy(secret):
+                exportedContents = secret.base64EncodedString()
             }
-            
+
             do {
-                try secret.base64EncodedString().write(to: exportURL, atomically: true, encoding: .utf8)
+                try exportedContents.write(to: exportURL, atomically: true, encoding: .utf8)
             } catch {
                 failure("Failed to write exported file: \(error)")
             }
@@ -239,43 +467,71 @@ struct GenerateKeys: ParsableCommand {
             } catch {
                 failure("Failed to read private-key-file: \(error.localizedDescription)")
             }
-            
-            guard let secret = Data(base64Encoded: secretBase64, options: .init()) else {
-                failure("Failed to decode base64 encoded key data from: \(secretBase64)")
-            }
-            
-            guard let (_, publicKey) = decodePrivateAndPublicKeys(secret: secret) else {
-                failure("Imported key must be 32 or 96 bytes (for the older format) decoded. Instead it is \(secret.count) bytes decoded.")
-            }
-            
-            print("Importing signing key..\n")
-            
-            storeSecret(account: account, publicEdKey: publicKey, secret: secret)
-            
-            printNewPublicKeyUsage(publicKey)
-        } else {
-            /// Default mode - find an existing public key and print its usage, or generate new keys
-            if let secret = findSecret(account: account) {
-                guard let (_, pubKey) = decodePrivateAndPublicKeys(secret: secret) else {
-                    failure("Stored private key must be 32 or 96 bytes (for the older format) decoded. Instead it is \(secret.count) bytes decoded.")
+
+            if isEncodedPrivateKeyBundle(Data(secretBase64.utf8)) {
+                guard let bundle = decodePrivateKeyBundle(secretBase64),
+                      let (_, publicEdKey) = decodePrivateAndPublicEdKeys(secret: bundle.edSecret) else {
+                    failure("Failed to decode the EdDSA and ML-DSA private keys from private-key-file.")
+                }
+
+                let importAccount = account ?? DEFAULT_ACCOUNT
+                if findKeychainItemData(account: importAccount) != nil {
+                    failure("A signing key already exists for the account \"\(importAccount)\".")
+                }
+
+                let publicMLDSAKey = mldsaPublicKey(seed: bundle.mldsaSeed)
+
+                print("Importing signing keys..\n")
+
+                storeKeyBundle(account: importAccount, edSecret: bundle.edSecret, mldsaSeed: bundle.mldsaSeed, publicEdKey: publicEdKey, publicMLDSAKey: publicMLDSAKey)
+
+                printNewPublicKeysUsage(publicEdKey: publicEdKey, publicMLDSAKey: publicMLDSAKey)
+            } else {
+                guard let secret = Data(base64Encoded: secretBase64, options: .init()) else {
+                    failure("Failed to decode base64 encoded key data from: \(secretBase64)")
                 }
                 
-                print("""
-                    A pre-existing signing key was found. This is how it should appear in your Info.plist:
+                guard let (_, publicEdKey) = decodePrivateAndPublicEdKeys(secret: secret) else {
+                    failure("Imported key must be 32 or 96 bytes (for the older format) decoded. Instead it is \(secret.count) bytes decoded.")
+                }
+                
+                if findKeychainItemData(account: legacyAccount) != nil {
+                    failure("A signing key already exists for the account \"\(legacyAccount)\".")
+                }
 
-                        <key>SUPublicEDKey</key>
-                        <string>\(pubKey.base64EncodedString())</string>
-                        
-                    """)
-            } else {
-                print("Generating a new signing key. This may take a moment, depending on your machine.")
+                print("Importing signing key..\n")
+
+                storeSecret(account: legacyAccount, publicEdKey: publicEdKey, secret: secret)
                 
-                let (pubKey, seed) = generatePublicKeyAndSeed()
-                // New keys that are generated only store the seed as the secret
-                // Old keys store private orlp/Ed25519 key + public key
-                storeSecret(account: account, publicEdKey: pubKey, secret: seed)
-                
-                printNewPublicKeyUsage(pubKey)
+                printNewPublicKeyUsage(publicEdKey)
+            }
+        } else {
+            /// Default mode - find an existing public key and print its usage, offer to migrate an older key, or generate new keys
+            let targetAccount = account ?? DEFAULT_ACCOUNT
+            switch findStoredKey(account: targetAccount) {
+            case let .bundle(bundle)?:
+                guard let (_, publicEdKey) = decodePrivateAndPublicEdKeys(secret: bundle.edSecret) else {
+                    corruptItemFailure()
+                }
+                let publicMLDSAKey = mldsaPublicKey(seed: bundle.mldsaSeed)
+
+                printPreExistingPublicKeysUsage(publicEdKey: publicEdKey, publicMLDSAKey: publicMLDSAKey)
+            case let .legacy(secret)?:
+                offerMigration(sourceAccount: targetAccount, secret: secret, destinationAccount: nil)
+            case nil:
+                if account == nil, case let .legacy(secret)? = findStoredKey(account: LEGACY_DEFAULT_ACCOUNT) {
+                    offerMigration(sourceAccount: LEGACY_DEFAULT_ACCOUNT, secret: secret, destinationAccount: DEFAULT_ACCOUNT)
+                } else {
+                    print("Generating a new signing key. This may take a moment, depending on your machine.")
+
+                    let (publicEdKey, edSeed) = generatePublicKeyAndSeed()
+                    let mldsaSeed = generateMLDSASeed()
+                    let publicMLDSAKey = mldsaPublicKey(seed: mldsaSeed)
+
+                    storeKeyBundle(account: targetAccount, edSecret: edSeed, mldsaSeed: mldsaSeed, publicEdKey: publicEdKey, publicMLDSAKey: publicMLDSAKey)
+
+                    printNewPublicKeysUsage(publicEdKey: publicEdKey, publicMLDSAKey: publicMLDSAKey)
+                }
             }
         }
     }
