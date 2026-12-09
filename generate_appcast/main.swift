@@ -18,10 +18,10 @@ func loadPrivateKeys(_ account: String, _ privateDSAKey: SecKey?, _ privateEdStr
     // private + public key is provided as argument (for older format)
     if let privateEdString {
         if let data = Data(base64Encoded: privateEdString) {
-            if allowNewPrivateKey || secretUsesOldHashedSeed(secret: data) {
+            if allowNewPrivateKey || secretUsesOldHashedEdSeed(secret: data) {
                 // We always allow the old format without private seed
                 secret = data
-            } else if !allowNewPrivateKey && secretUsesRegularSeed(secret: data) {
+            } else if !allowNewPrivateKey && secretUsesRegularEdSeed(secret: data) {
                 // Don't support deprecated option for newly generated keys
                 print("Error: specifying private key as the argument is no longer supported.")
                 return nil
@@ -56,7 +56,7 @@ func loadPrivateKeys(_ account: String, _ privateDSAKey: SecKey?, _ privateEdStr
     }
 
     if let secret {
-        guard let (privateKey, publicKey) = decodePrivateAndPublicKeys(secret: secret) else {
+        guard let (privateKey, publicKey) = decodePrivateAndPublicEdKeys(secret: secret) else {
             print("Error: Failed to decode private and public keys from secret data")
             return nil
         }
