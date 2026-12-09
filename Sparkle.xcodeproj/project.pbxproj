@@ -168,6 +168,10 @@
 		72266A8A2946493C00645376 /* SUCodeSigningVerifier.m in Sources */ = {isa = PBXBuildFile; fileRef = 7267E5991D3D8A5A00D1BF90 /* SUCodeSigningVerifier.m */; };
 		72266A8B29464CEA00645376 /* SUHost.m in Sources */ = {isa = PBXBuildFile; fileRef = 61EF67550E25B58D00F754E0 /* SUHost.m */; };
 		72266A8C29464D0200645376 /* SUSignatures.m in Sources */ = {isa = PBXBuildFile; fileRef = EA1E286D22B665E8004AA304 /* SUSignatures.m */; };
+		7228796A30C9047400A0E573 /* mldsa_native.c in Sources */ = {isa = PBXBuildFile; fileRef = 7228796730C9045400A0E573 /* mldsa_native.c */; };
+		7228796B30C904A200A0E573 /* mldsa_native.h in Copy Headers */ = {isa = PBXBuildFile; fileRef = 7228796630C9045400A0E573 /* mldsa_native.h */; };
+		7228796C30C904A200A0E573 /* mldsa_native_config.h in Copy Headers */ = {isa = PBXBuildFile; fileRef = 7228796830C9045400A0E573 /* mldsa_native_config.h */; };
+		7228796D30C912D300A0E573 /* libmldsa87.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 7228793E30C8FF5600A0E573 /* libmldsa87.a */; };
 		7229E1B61C97C91100CB50D0 /* SPUUpdateDriver.h in Headers */ = {isa = PBXBuildFile; fileRef = 7229E1B51C97C91100CB50D0 /* SPUUpdateDriver.h */; };
 		7229E1BD1C98EFF200CB50D0 /* SPUDownloadDriver.h in Headers */ = {isa = PBXBuildFile; fileRef = 7229E1BB1C98EFF200CB50D0 /* SPUDownloadDriver.h */; };
 		7229E1BE1C98EFF200CB50D0 /* SPUDownloadDriver.m in Sources */ = {isa = PBXBuildFile; fileRef = 7229E1BC1C98EFF200CB50D0 /* SPUDownloadDriver.m */; };
@@ -829,6 +833,18 @@
 			);
 			runOnlyForDeploymentPostprocessing = 1;
 		};
+		7228793230C8FF5600A0E573 /* Copy Headers */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "include/$(PRODUCT_NAME)";
+			dstSubfolderSpec = 16;
+			files = (
+				7228796B30C904A200A0E573 /* mldsa_native.h in Copy Headers */,
+				7228796C30C904A200A0E573 /* mldsa_native_config.h in Copy Headers */,
+			);
+			name = "Copy Headers";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		726E4A261C86C88F00C57C6A /* Embed XPC Services */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
@@ -1067,6 +1083,47 @@
 		722545B72680699D0036465C /* SPUAppcastItemStateResolver+Private.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "SPUAppcastItemStateResolver+Private.h"; sourceTree = "<group>"; };
 		722589B51E0A24B9005EA0B9 /* Security.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = Security.md; sourceTree = "<group>"; };
 		722589B61E0A24C6005EA0B9 /* Design Practices.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = "Design Practices.md"; sourceTree = "<group>"; };
+		7228793E30C8FF5600A0E573 /* libmldsa87.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libmldsa87.a; sourceTree = BUILT_PRODUCTS_DIR; };
+		7228793F30C9003E00A0E573 /* mldsa87-Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "mldsa87-Debug.xcconfig"; sourceTree = "<group>"; };
+		7228794030C9003E00A0E573 /* mldsa87-Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "mldsa87-Release.xcconfig"; sourceTree = "<group>"; };
+		7228794130C9003E00A0E573 /* mldsa87-Shared.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "mldsa87-Shared.xcconfig"; sourceTree = "<group>"; };
+		7228794230C9045400A0E573 /* fips202.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = fips202.h; sourceTree = "<group>"; };
+		7228794330C9045400A0E573 /* fips202.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = fips202.c; sourceTree = "<group>"; };
+		7228794430C9045400A0E573 /* fips202x4.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = fips202x4.h; sourceTree = "<group>"; };
+		7228794530C9045400A0E573 /* fips202x4.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = fips202x4.c; sourceTree = "<group>"; };
+		7228794630C9045400A0E573 /* keccakf1600.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = keccakf1600.h; sourceTree = "<group>"; };
+		7228794730C9045400A0E573 /* keccakf1600.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = keccakf1600.c; sourceTree = "<group>"; };
+		7228794930C9045400A0E573 /* capability.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = capability.h; sourceTree = "<group>"; };
+		7228794A30C9045400A0E573 /* cbmc.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = cbmc.h; sourceTree = "<group>"; };
+		7228794B30C9045400A0E573 /* common.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = common.h; sourceTree = "<group>"; };
+		7228794C30C9045400A0E573 /* context.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = context.h; sourceTree = "<group>"; };
+		7228794D30C9045400A0E573 /* ct.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ct.h; sourceTree = "<group>"; };
+		7228794E30C9045400A0E573 /* ct.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = ct.c; sourceTree = "<group>"; };
+		7228794F30C9045400A0E573 /* debug.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = debug.h; sourceTree = "<group>"; };
+		7228795030C9045400A0E573 /* debug.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = debug.c; sourceTree = "<group>"; };
+		7228795130C9045400A0E573 /* packing.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = packing.h; sourceTree = "<group>"; };
+		7228795230C9045400A0E573 /* packing.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = packing.c; sourceTree = "<group>"; };
+		7228795330C9045400A0E573 /* params.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = params.h; sourceTree = "<group>"; };
+		7228795430C9045400A0E573 /* poly.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = poly.h; sourceTree = "<group>"; };
+		7228795530C9045400A0E573 /* poly.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = poly.c; sourceTree = "<group>"; };
+		7228795630C9045400A0E573 /* poly_kl.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = poly_kl.h; sourceTree = "<group>"; };
+		7228795730C9045400A0E573 /* poly_kl.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = poly_kl.c; sourceTree = "<group>"; };
+		7228795830C9045400A0E573 /* polyvec.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = polyvec.h; sourceTree = "<group>"; };
+		7228795930C9045400A0E573 /* polyvec.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = polyvec.c; sourceTree = "<group>"; };
+		7228795A30C9045400A0E573 /* polyvec_lazy.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = polyvec_lazy.h; sourceTree = "<group>"; };
+		7228795B30C9045400A0E573 /* polyvec_lazy.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = polyvec_lazy.c; sourceTree = "<group>"; };
+		7228795C30C9045400A0E573 /* randombytes.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = randombytes.h; sourceTree = "<group>"; };
+		7228795D30C9045400A0E573 /* reduce.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = reduce.h; sourceTree = "<group>"; };
+		7228795E30C9045400A0E573 /* rounding.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = rounding.h; sourceTree = "<group>"; };
+		7228795F30C9045400A0E573 /* sign.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = sign.h; sourceTree = "<group>"; };
+		7228796030C9045400A0E573 /* sign.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = sign.c; sourceTree = "<group>"; };
+		7228796130C9045400A0E573 /* symmetric.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = symmetric.h; sourceTree = "<group>"; };
+		7228796230C9045400A0E573 /* sys.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = sys.h; sourceTree = "<group>"; };
+		7228796330C9045400A0E573 /* zetas.inc */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.pascal; path = zetas.inc; sourceTree = "<group>"; };
+		7228796530C9045400A0E573 /* alterations.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = alterations.txt; sourceTree = "<group>"; };
+		7228796630C9045400A0E573 /* mldsa_native.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = mldsa_native.h; sourceTree = "<group>"; };
+		7228796730C9045400A0E573 /* mldsa_native.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = mldsa_native.c; sourceTree = "<group>"; };
+		7228796830C9045400A0E573 /* mldsa_native_config.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = mldsa_native_config.h; sourceTree = "<group>"; };
 		7229E1B51C97C91100CB50D0 /* SPUUpdateDriver.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SPUUpdateDriver.h; sourceTree = "<group>"; };
 		7229E1BB1C98EFF200CB50D0 /* SPUDownloadDriver.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SPUDownloadDriver.h; sourceTree = "<group>"; };
 		7229E1BC1C98EFF200CB50D0 /* SPUDownloadDriver.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = SPUDownloadDriver.m; sourceTree = "<group>"; };
@@ -1507,6 +1564,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		7228793130C8FF5600A0E573 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		724BB3691D31D0B7005D534A /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -1640,6 +1704,7 @@
 				EA1E282D22B660BE004AA304 /* libed25519.a */,
 				EA1E285E22B66487004AA304 /* generate_keys */,
 				EA1E287622B666EB004AA304 /* sign_update */,
+				7228793E30C8FF5600A0E573 /* libmldsa87.a */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -1721,6 +1786,7 @@
 			children = (
 				14732BB61960ECE800593899 /* bsdiff */,
 				EA1E283322B660ED004AA304 /* ed25519 */,
+				7228796930C9045400A0E573 /* mldsa-native */,
 			);
 			path = Vendor;
 			sourceTree = "<group>";
@@ -2153,6 +2219,66 @@
 			name = Internal;
 			sourceTree = "<group>";
 		};
+		7228794830C9045400A0E573 /* fips202 */ = {
+			isa = PBXGroup;
+			children = (
+				7228794230C9045400A0E573 /* fips202.h */,
+				7228794330C9045400A0E573 /* fips202.c */,
+				7228794430C9045400A0E573 /* fips202x4.h */,
+				7228794530C9045400A0E573 /* fips202x4.c */,
+				7228794630C9045400A0E573 /* keccakf1600.h */,
+				7228794730C9045400A0E573 /* keccakf1600.c */,
+			);
+			path = fips202;
+			sourceTree = "<group>";
+		};
+		7228796430C9045400A0E573 /* src */ = {
+			isa = PBXGroup;
+			children = (
+				7228794830C9045400A0E573 /* fips202 */,
+				7228794930C9045400A0E573 /* capability.h */,
+				7228794A30C9045400A0E573 /* cbmc.h */,
+				7228794B30C9045400A0E573 /* common.h */,
+				7228794C30C9045400A0E573 /* context.h */,
+				7228794D30C9045400A0E573 /* ct.h */,
+				7228794E30C9045400A0E573 /* ct.c */,
+				7228794F30C9045400A0E573 /* debug.h */,
+				7228795030C9045400A0E573 /* debug.c */,
+				7228795130C9045400A0E573 /* packing.h */,
+				7228795230C9045400A0E573 /* packing.c */,
+				7228795330C9045400A0E573 /* params.h */,
+				7228795430C9045400A0E573 /* poly.h */,
+				7228795530C9045400A0E573 /* poly.c */,
+				7228795630C9045400A0E573 /* poly_kl.h */,
+				7228795730C9045400A0E573 /* poly_kl.c */,
+				7228795830C9045400A0E573 /* polyvec.h */,
+				7228795930C9045400A0E573 /* polyvec.c */,
+				7228795A30C9045400A0E573 /* polyvec_lazy.h */,
+				7228795B30C9045400A0E573 /* polyvec_lazy.c */,
+				7228795C30C9045400A0E573 /* randombytes.h */,
+				7228795D30C9045400A0E573 /* reduce.h */,
+				7228795E30C9045400A0E573 /* rounding.h */,
+				7228795F30C9045400A0E573 /* sign.h */,
+				7228796030C9045400A0E573 /* sign.c */,
+				7228796130C9045400A0E573 /* symmetric.h */,
+				7228796230C9045400A0E573 /* sys.h */,
+				7228796330C9045400A0E573 /* zetas.inc */,
+			);
+			path = src;
+			sourceTree = "<group>";
+		};
+		7228796930C9045400A0E573 /* mldsa-native */ = {
+			isa = PBXGroup;
+			children = (
+				7228796430C9045400A0E573 /* src */,
+				7228796530C9045400A0E573 /* alterations.txt */,
+				7228796630C9045400A0E573 /* mldsa_native.h */,
+				7228796730C9045400A0E573 /* mldsa_native.c */,
+				7228796830C9045400A0E573 /* mldsa_native_config.h */,
+			);
+			path = "mldsa-native";
+			sourceTree = "<group>";
+		};
 		723AC036259DBF1B00BDB4FA /* Release Notes Views */ = {
 			isa = PBXGroup;
 			children = (
@@ -2441,6 +2567,9 @@
 				EA1E285822B6622E004AA304 /* ed25519-Debug.xcconfig */,
 				EA1E285722B6622E004AA304 /* ed25519-Release.xcconfig */,
 				EA1E285922B6622E004AA304 /* ed25519-Shared.xcconfig */,
+				7228793F30C9003E00A0E573 /* mldsa87-Debug.xcconfig */,
+				7228794030C9003E00A0E573 /* mldsa87-Release.xcconfig */,
+				7228794130C9003E00A0E573 /* mldsa87-Shared.xcconfig */,
 				14732BC91960F70A00593899 /* make-release-package.sh */,
 				7235B75E29DFC0120081FE4E /* make-xcframework.sh */,
 				14652F7919A93E5F00959E44 /* set-git-version-info.sh */,
@@ -2665,6 +2794,23 @@
 			productName = "Installer Progress";
 			productReference = 721C24451CB753E6005440CB /* Updater.app */;
 			productType = "com.apple.product-type.application";
+		};
+		7228792530C8FF5600A0E573 /* mldsa87 */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7228793A30C8FF5600A0E573 /* Build configuration list for PBXNativeTarget "mldsa87" */;
+			buildPhases = (
+				7228792630C8FF5600A0E573 /* Sources */,
+				7228793130C8FF5600A0E573 /* Frameworks */,
+				7228793230C8FF5600A0E573 /* Copy Headers */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = mldsa87;
+			productName = ed25519;
+			productReference = 7228793E30C8FF5600A0E573 /* libmldsa87.a */;
+			productType = "com.apple.product-type.library.static";
 		};
 		724BB36B1D31D0B7005D534A /* SparkleInstallerConnection */ = {
 			isa = PBXNativeTarget;
@@ -3076,6 +3222,7 @@
 				EA1E287522B666EB004AA304 /* sign_update */,
 				EA1E280E22B64522004AA304 /* bsdiff */,
 				EA1E282C22B660BE004AA304 /* ed25519 */,
+				7228792530C8FF5600A0E573 /* mldsa87 */,
 			);
 		};
 /* End PBXProject section */
@@ -3420,6 +3567,14 @@
 				721C24621CB75C68005440CB /* SULog.m in Sources */,
 				729051E41DC82AC0003DEA7F /* SUOperatingSystem.m in Sources */,
 				721C245C1CB7576E005440CB /* SUStatusController.m in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7228792630C8FF5600A0E573 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7228796A30C9047400A0E573 /* mldsa_native.c in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -4146,6 +4301,30 @@
 			};
 			name = Release;
 		};
+		7228793B30C8FF5600A0E573 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 7228793F30C9003E00A0E573 /* mldsa87-Debug.xcconfig */;
+			buildSettings = {
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		7228793C30C8FF5600A0E573 /* Coverage */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 7228794030C9003E00A0E573 /* mldsa87-Release.xcconfig */;
+			buildSettings = {
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Coverage;
+		};
+		7228793D30C8FF5600A0E573 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 7228794030C9003E00A0E573 /* mldsa87-Release.xcconfig */;
+			buildSettings = {
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
 		724BB3791D31D0B7005D534A /* Debug */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 724BB37F1D31D1EA005D534A /* ConfigInstallerConnectionDebug.xcconfig */;
@@ -4511,6 +4690,16 @@
 				721C24531CB753E7005440CB /* Debug */,
 				721C24541CB753E7005440CB /* Coverage */,
 				721C24551CB753E7005440CB /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7228793A30C8FF5600A0E573 /* Build configuration list for PBXNativeTarget "mldsa87" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7228793B30C8FF5600A0E573 /* Debug */,
+				7228793C30C8FF5600A0E573 /* Coverage */,
+				7228793D30C8FF5600A0E573 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

@@ -1,0 +1,14 @@
+Alterations:
+In mldsa_native_config.h
+Changed MLD_CONFIG_PARAMETER_SET from 44 to 87
+MLD_CONFIG_NAMESPACE_PREFIX from mldsa to mldsa_sparkle
+Uncommented MLD_CONFIG_CUSTOM_RANDOMBYTES and added custom implementation using Security framework.
+
+Removed:
+src/native/
+src/fips202/native/
+
+Retrieved warnings from CFLAGS from Makefile and put them in mldsa87-Shared.xcconfig
+
+Retrieved source: git@github.com:pq-code-package/mldsa-native.git
+Commit: v2.1.0
