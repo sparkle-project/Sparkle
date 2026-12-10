@@ -11,7 +11,7 @@
 "%1$@ %2$@ is available but your macOS version is too old to install it. At least macOS %3$@ is required." = "O app %1$@ %2$@ está disponível, mas a versão do macOS é antiga demais para instalá-lo. Você deve ter, no mínimo, o macOS %3$@.";
 
 /* Mac is too old and update requires Apple silicon Mac */
-"%1$@ %2$@ is available but this update requires a new Apple silicon Mac." = "O app %1$@ %2$@ está disponível, mas esta atualização requer um Mac mais recente com Apple Silicon.";
+"%1$@ %2$@ is available but this update requires a new Apple silicon Mac." = "O app %1$@ %2$@ está disponível, mas esta atualização requer um Mac mais recente com Apple silicon.";
 
 /* No comment provided by engineer. */
 "%1$@ can’t be updated if it’s running from the location it was downloaded to." = "O app %1$@ não pode ser atualizado se ele estiver aberto do local onde foi baixado.";
