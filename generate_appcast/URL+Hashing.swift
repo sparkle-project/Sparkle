@@ -7,7 +7,7 @@
 //
 
 import Foundation
-import CommonCrypto
+import CryptoKit
 
 extension FileHandle {
 
@@ -15,29 +15,17 @@ extension FileHandle {
     ///
     /// - Returns: The SHA-256 hash of the file (as a hexadecimal string).
     func sha256String() -> String {
-        // This uses CommonCrypto instead of CryptoKit so it can work on macOS < 10.15
-        var context = CC_SHA256_CTX()
-        CC_SHA256_Init(&context)
+        var hasher = SHA256()
 
         while true {
             let data = self.readData(ofLength: 65_536)
 
             guard data.count > 0 else { break }
 
-            _ = data.withUnsafeBytes {
-                CC_SHA256_Update(&context, $0.baseAddress, numericCast($0.count))
-            }
+            hasher.update(data: data)
         }
 
-        let hash = UnsafeMutableBufferPointer<UInt8>.allocate(capacity: Int(CC_SHA256_DIGEST_LENGTH))
-
-        CC_SHA256_Final(hash.baseAddress, &context)
-
-        defer {
-            hash.deallocate()
-        }
-        
-        return hash.reduce("") { $0 + String(format: "%02x", $1) }
+        return hasher.finalize().reduce("") { $0 + String(format: "%02x", $1) }
     }
 
 }
@@ -55,4 +43,8 @@ extension URL {
         return filehandle.sha256String()
     }
 
+}
+
+func sha512Digest(data: Data) -> String {
+    return Data(SHA512.hash(data: data)).base64EncodedString()
 }
