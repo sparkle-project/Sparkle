@@ -11,6 +11,7 @@
 * Don't try to release quarantine for progress tool (#2967) (Zorg)
 * Activate app if update check is initiated from NSStatusItem (#2950) (Niklas Wenzel)
 * Update Japanese localization (#2948) (1024jp)
+* Update Brazilian Portuguese localization (#2978) (Rafael Bittencourt)
 
 # 2.10.1
 
