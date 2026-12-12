@@ -334,9 +334,12 @@ func offerMigration(sourceAccount: String, secret: Data, destinationAccount: Str
     printNewPublicKeysUsage(publicEdKey: publicEdKey, publicMLDSAKey: publicMLDSAKey)
 }
 
-enum KeyType: String, ExpressibleByArgument, CaseIterable {
-    case eddsa
-    case mldsa
+func printJSON(_ object: [String: Any]) {
+    guard let jsonData = try? JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]),
+          let jsonString = String(data: jsonData, encoding: .utf8) else {
+        failure("Unable to encode JSON output.")
+    }
+    print(jsonString)
 }
 
 struct GenerateKeys: ParsableCommand {
@@ -347,17 +350,17 @@ struct GenerateKeys: ParsableCommand {
         return account ?? LEGACY_DEFAULT_ACCOUNT
     }
 
-    @Flag(name: .customShort("p"), help: ArgumentHelp("Looks up and just prints the existing public key stored in the Keychain. The EdDSA public key is printed unless a different key type is specified with -k."))
-    var lookUpPublicKey: Bool = false
-
-    @Option(name: [.customShort("k"), .customLong("key-type")], help: ArgumentHelp("The type of public key to print with -p: \(KeyType.eddsa.rawValue) (default) or \(KeyType.mldsa.rawValue).", valueName: "key-type"))
-    var keyType: KeyType?
+    @Flag(name: [.customShort("d"), .customLong("dump")], help: ArgumentHelp("Looks up the existing public keys stored in the Keychain and prints them as a JSON object keyed by their Info.plist key names. If no account is specified, the \"\(DEFAULT_ACCOUNT)\" account is used, or the older \"\(LEGACY_DEFAULT_ACCOUNT)\" account if it does not exist."))
+    var dump: Bool = false
 
     @Option(name: .customShort("x"), help: ArgumentHelp("Exports your private keys from your login keychain and writes them to private-key-file. If no account is specified, the \"\(DEFAULT_ACCOUNT)\" account is exported, or the older \"\(LEGACY_DEFAULT_ACCOUNT)\" account if it does not exist. If the private keys contain an ML-DSA key, the format is like PKCS#8 containing EdDSA and ML-DSA keys.", valueName: "private-key-file"))
     var exportedPrivateKeyFile: String?
     
     @Option(name: .customShort("f"), help: ArgumentHelp("Imports the private keys from private-key-file into your keychain instead of generating a new key. This file has likely been exported via -x option from another machine. If no account is specified, a file containing EdDSA and ML-DSA keys is imported into the \"\(DEFAULT_ACCOUNT)\" account, and an older EdDSA-only key file is imported into the \"\(LEGACY_DEFAULT_ACCOUNT)\" account. Importing fails if a key already exists for that account.", valueName: "private-key-file"))
     var importedPrivateKeyFile: String?
+    
+    @Flag(name: .customShort("p"), help: ArgumentHelp("(DEPRECATED): Looks up and just prints the existing EdDSA public key stored in the Keychain. Please use --dump instead. This option is not supported for signing keys that include an ML-DSA key."))
+    var lookUpPublicKey: Bool = false
     
     static var configuration: CommandConfiguration = CommandConfiguration(
         abstract: "Generate public & private keys for signing Sparkle based app updates.",
@@ -376,14 +379,14 @@ struct GenerateKeys: ParsableCommand {
         in your application's Info.plist will be printed. If a private key was already generated in your Keychain,
         that key will be used and not overridden.
         
-        You may additionally use options to only look up the existing public key for automation (-p),
+        You may additionally use options to only look up the existing public keys for automation (--dump),
         export the private key from your Keychain to a file for transferring the key (-x), or
         import the private key into your Keychain from a file (-f).
         """)
     
     func validate() throws {
-        guard keyType == nil || lookUpPublicKey else {
-            throw ValidationError("-k option can only be provided together with -p.")
+        guard !dump || (!lookUpPublicKey && exportedPrivateKeyFile == nil && importedPrivateKeyFile == nil) else {
+            throw ValidationError("--dump option cannot be provided together with -p, -x, or -f.")
         }
 
         if lookUpPublicKey {
@@ -413,25 +416,42 @@ struct GenerateKeys: ParsableCommand {
     }
 
     func run() throws {
-        if lookUpPublicKey {
-            /// Lookup mode - print just the pubkey and exit
-            let (storedKeyAccount, storedKey) = findExistingStoredKey()
+        if lookUpPublicKey || dump {
+            /// Lookup mode - print just the public keys and exit
+            let (_, storedKey) = findExistingStoredKey()
 
-            switch (keyType ?? .eddsa, storedKey) {
-            case let (.eddsa, .bundle(bundle)):
-                guard let (_, publicEdKey) = decodePrivateAndPublicEdKeys(secret: bundle.edSecret) else {
+            if lookUpPublicKey {
+                if case .bundle = storedKey {
+                    failure("The -p option is not supported for signing keys that include an ML-DSA key. Please use --dump instead.")
+                }
+                fputs("Warning: The -p option is deprecated. Please use --dump instead.\n", stderr)
+            }
+
+            let publicEdKey: Data
+            let publicMLDSAKey: Data?
+            switch storedKey {
+            case let .bundle(bundle):
+                guard let (_, bundlePublicEdKey) = decodePrivateAndPublicEdKeys(secret: bundle.edSecret) else {
                     corruptItemFailure()
                 }
-                print(publicEdKey.base64EncodedString())
-            case let (.eddsa, .legacy(secret)):
-                guard let (_, publicEdKey) = decodePrivateAndPublicEdKeys(secret: secret) else {
+                publicEdKey = bundlePublicEdKey
+                publicMLDSAKey = mldsaPublicKey(seed: bundle.mldsaSeed)
+            case let .legacy(secret):
+                guard let (_, legacyPublicEdKey) = decodePrivateAndPublicEdKeys(secret: secret) else {
                     failure("Stored private key must be 32 or 96 bytes (for the older format) decoded. Instead it is \(secret.count) bytes decoded.")
                 }
+                publicEdKey = legacyPublicEdKey
+                publicMLDSAKey = nil
+            }
+
+            if dump {
+                var publicKeys: [String: Any] = ["SUPublicEDKey": publicEdKey.base64EncodedString()]
+                if let publicMLDSAKey {
+                    publicKeys["SUPublicMLDSAKey"] = publicMLDSAKey.base64EncodedString()
+                }
+                printJSON(publicKeys)
+            } else {
                 print(publicEdKey.base64EncodedString())
-            case let (.mldsa, .bundle(bundle)):
-                print(mldsaPublicKey(seed: bundle.mldsaSeed).base64EncodedString())
-            case (.mldsa, .legacy):
-                failure("The signing key for the account \"\(storedKeyAccount)\" does not include an ML-DSA key. Run this tool without -p from a terminal to migrate it.")
             }
         } else if let exportedPrivateKeyFile = exportedPrivateKeyFile {
             /// Export mode - export the key-pair file from the user's keychain
@@ -488,7 +508,7 @@ struct GenerateKeys: ParsableCommand {
                 printNewPublicKeysUsage(publicEdKey: publicEdKey, publicMLDSAKey: publicMLDSAKey)
             } else {
                 guard let secret = Data(base64Encoded: secretBase64, options: .init()) else {
-                    failure("Failed to decode base64 encoded key data from: \(secretBase64)")
+                    failure("Failed to decode base64 encoded key data")
                 }
                 
                 guard let (_, publicEdKey) = decodePrivateAndPublicEdKeys(secret: secret) else {

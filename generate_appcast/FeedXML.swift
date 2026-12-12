@@ -227,7 +227,7 @@ func writeAppcast(appcastDestPath: URL, keys: PrivateKeys, disableEmbeddedSignWa
         let xmlData = try Data(contentsOf: appcastDestPath)
         doc = try XMLDocument(data: xmlData, options: options)
         
-        let contentData = SPUExtractAppcastContent(xmlData, nil, nil)
+        let contentData = SPUExtractAppcastContent(xmlData, nil, nil, nil)
         appcastWasPreviouslySigned = contentData.count != xmlData.count
     } catch {
         let root = XMLElement(name: "rss")
@@ -661,7 +661,7 @@ func writeAppcast(appcastDestPath: URL, keys: PrivateKeys, disableEmbeddedSignWa
     // Sign the appcast if needed
     let finalDocData: Data
     if requiresSignedAppcast, let publicKey = keys.publicEdKey, let privateKey = keys.privateEdKey {
-        let contentData = SPUExtractAppcastContent(unsignedDocData, nil, nil)
+        let contentData = SPUExtractAppcastContent(unsignedDocData, nil, nil, nil)
         let dataToSign = disableEmbeddedSignWarning ? contentData : addSignWarningToAppcast(data: contentData)
         finalDocData = try signAppcast(data: dataToSign, publicEdKey: publicKey, privateEdKey: privateKey)
     } else {

@@ -145,7 +145,7 @@ static BOOL loggedPackageUpdateWithUnsignedFeedWarning = NO;
         
         NSString *edSignatureBase64 = nil;
         uint64_t contentLength = 0;
-        verifiedAppcastData = SPUExtractAppcastContent(downloadedAppcastData, &edSignatureBase64, &contentLength);
+        verifiedAppcastData = SPUExtractAppcastContent(downloadedAppcastData, &edSignatureBase64, NULL, &contentLength);
         
         SUSignatures *signatures = [[SUSignatures alloc] initWithEd:edSignatureBase64
 #if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
