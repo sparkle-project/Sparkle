@@ -82,10 +82,17 @@ func addSignWarningToAppcast(data inputData: Data) -> Data {
 // Sign the contents of the XML data, and append the signing block (containing the signature / other info)
 // to the end of the appcast data.
 // The input data should have the signing block already stripped (use SPUExtractAppcastContent()
-func signAppcast(data contentData: Data, publicEdKey: Data, privateEdKey: Data) throws -> Data {
+func signAppcast(data contentData: Data, publicEdKey: Data, privateEdKey: Data, mlDsaSigner: ((Data) throws -> String)? = nil) throws -> Data {
     let base64Signature = edSignature(data: contentData, publicEdKey: publicEdKey, privateEdKey: privateEdKey)
-    
-    let signingBlock = "<!-- sparkle-signatures:\nedSignature: \(base64Signature)\nlength: \(contentData.count)\n-->\n"
+
+    let mlDsaSignatureLine: String
+    if let mlDsaSigner = mlDsaSigner {
+        mlDsaSignatureLine = "mlDsaSignature: \(try mlDsaSigner(contentData))\n"
+    } else {
+        mlDsaSignatureLine = ""
+    }
+
+    let signingBlock = "<!-- sparkle-signatures:\nedSignature: \(base64Signature)\n\(mlDsaSignatureLine)length: \(contentData.count)\n-->\n"
     
     guard let signingBlockData = signingBlock.data(using: .utf8) else {
         // Extremely unlikely to occur

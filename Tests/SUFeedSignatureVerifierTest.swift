@@ -53,7 +53,7 @@ class SUFeedSignatureVerifierTest: XCTestCase {
         do {
             var outEdSignatureBase64: NSString?
             var outContentLength: UInt64 = 0
-            let appcastContentData = SPUExtractAppcastContent(initialAppcastData, &outEdSignatureBase64, &outContentLength)
+            let appcastContentData = SPUExtractAppcastContent(initialAppcastData, &outEdSignatureBase64, nil, &outContentLength)
             
             XCTAssertNil(outEdSignatureBase64)
             XCTAssertEqual(outContentLength, 0)
@@ -93,7 +93,7 @@ class SUFeedSignatureVerifierTest: XCTestCase {
             
             var outEdSignatureBase64: NSString?
             var outContentLength: UInt64 = 0
-            let contentSignedAppcastData = SPUExtractAppcastContent(signedAppcastData, &outEdSignatureBase64, &outContentLength)
+            let contentSignedAppcastData = SPUExtractAppcastContent(signedAppcastData, &outEdSignatureBase64, nil, &outContentLength)
             
             XCTAssertNotNil(outEdSignatureBase64)
             XCTAssertEqual(outContentLength, UInt64(appcastDataWithSigningWarning.count))
@@ -121,7 +121,7 @@ class SUFeedSignatureVerifierTest: XCTestCase {
             // Re-signing should fix the signature however
             let modifiedSignedAppcastData = try! signAppcast(data: modifiedInvalidSignedAppcastData, publicEdKey: publicEdKey, privateEdKey: privateEdKey)
             
-            let modifiedSignedAppcastDataContent = SPUExtractAppcastContent(modifiedSignedAppcastData, &outEdSignatureBase64, &outContentLength)
+            let modifiedSignedAppcastDataContent = SPUExtractAppcastContent(modifiedSignedAppcastData, &outEdSignatureBase64, nil, &outContentLength)
             
             let signaturesAfterModification = SUSignatures(ed: outEdSignatureBase64! as String, dsa: nil)
             try! signatureVerifier.verifyData(modifiedSignedAppcastDataContent, signatures: signaturesAfterModification, fileKind: "appcast", verifierInformation: nil)
