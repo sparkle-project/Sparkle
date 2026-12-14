@@ -67,6 +67,7 @@ NSString *const SUAppcastAttributeDeltaFromSparkleLocales = @"sparkle:deltaFromS
 NSString *const SUAppcastAttributeDSASignature = @"sparkle:dsaSignature";
 #endif
 NSString *const SUAppcastAttributeEDSignature = @"sparkle:edSignature";
+NSString *const SUAppcastAttributeMLDSASignature = @"sparkle:mlDsaSignature";
 NSString *const SUAppcastAttributeShortVersionString = @"sparkle:shortVersionString";
 NSString *const SUAppcastAttributeVersion = @"sparkle:version";
 NSString *const SUAppcastAttributeOsType = @"sparkle:os";
