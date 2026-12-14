@@ -131,7 +131,7 @@
 
 - (BOOL)checkFile:(NSString *)aFile withDSAKey:(NSString *)pubKey signature:(NSString *)sigString error:(NSError * __autoreleasing *)error
 {
-    SUPublicKeys *pubKeys = [[SUPublicKeys alloc] initWithEd:nil dsa:pubKey];
+    SUPublicKeys *pubKeys = [[SUPublicKeys alloc] initWithEd:nil mlDsa:nil dsa:pubKey];
     SUSignatureVerifier *v = [[SUSignatureVerifier alloc] initWithPublicKeys:pubKeys];
 
     SUSignatures *sig = [[SUSignatures alloc] initWithEd:nil
@@ -161,6 +161,7 @@ static SUSignatures *createSignatures(NSString *edString, NSString *dsaString)
 - (BOOL)checkFile:(NSString *)aFile withEdKey:(NSString *)pubKey signature:(NSString *)sigString error:(NSError * __autoreleasing *)error
 {
     SUPublicKeys *pubKeys = [[SUPublicKeys alloc] initWithEd:pubKey
+                                                       mlDsa:nil
                                                          dsa:nil];
     
     SUSignatureVerifier *v = [[SUSignatureVerifier alloc] initWithPublicKeys:pubKeys];
@@ -175,7 +176,7 @@ static SUSignatures *createSignatures(NSString *edString, NSString *dsaString)
     NSString *dsaKey = [NSString stringWithContentsOfFile:_pubDSAKeyFile encoding:NSASCIIStringEncoding error:nil];
     XCTAssertNotNil(dsaKey, @"Public key must be readable");
 
-    SUPublicKeys *pubKeys = [[SUPublicKeys alloc] initWithEd:_pubEdKey dsa:dsaKey];
+    SUPublicKeys *pubKeys = [[SUPublicKeys alloc] initWithEd:_pubEdKey mlDsa:nil dsa:dsaKey];
     SUSignatureVerifier *v = [[SUSignatureVerifier alloc] initWithPublicKeys:pubKeys];
     NSError *error = nil;
 
@@ -235,7 +236,7 @@ static SUSignatures *createSignatures(NSString *edString, NSString *dsaString)
     NSString *dsaKey = [NSString stringWithContentsOfFile:_pubDSAKeyFile encoding:NSASCIIStringEncoding error:nil];
     XCTAssertNotNil(dsaKey, @"Public key must be readable");
     
-    SUPublicKeys *dsaOnlyKeys = [[SUPublicKeys alloc] initWithEd:nil dsa:dsaKey];
+    SUPublicKeys *dsaOnlyKeys = [[SUPublicKeys alloc] initWithEd:nil mlDsa:nil dsa:dsaKey];
     SUSignatureVerifier *dsaOnlyVerifier = [[SUSignatureVerifier alloc] initWithPublicKeys:dsaOnlyKeys];
 
     XCTAssertFalse([dsaOnlyVerifier verifyFileAtPath:_testFile
@@ -243,6 +244,7 @@ static SUSignatures *createSignatures(NSString *edString, NSString *dsaString)
                    @"DSA cannot verify an Ed signature: %@", error);
     
     SUPublicKeys *edOnlyKeys = [[SUPublicKeys alloc] initWithEd:_pubEdKey
+                                                          mlDsa:nil
                                                             dsa:nil];
     SUSignatureVerifier *edOnlyVerifier = [[SUSignatureVerifier alloc] initWithPublicKeys:edOnlyKeys];
 
@@ -261,7 +263,7 @@ static SUSignatures *createSignatures(NSString *edString, NSString *dsaString)
 {
     NSString *dsaStr = [NSString stringWithContentsOfFile:_pubDSAKeyFile encoding:NSASCIIStringEncoding error:nil];
     XCTAssertNotNil(dsaStr);
-    SUPublicKeys *pubkeys = [[SUPublicKeys alloc] initWithEd:nil dsa:dsaStr];
+    SUPublicKeys *pubkeys = [[SUPublicKeys alloc] initWithEd:nil mlDsa:nil dsa:dsaStr];
     XCTAssertNotNil(pubkeys);
     XCTAssertNotNil(pubkeys.dsaPubKey);
 

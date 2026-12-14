@@ -15,7 +15,7 @@ Please visit [Sparkle's website](http://sparkle-project.org) for up to date docu
 ## Features
 
 * Seamless. There's no mention of Sparkle; your icons and app name are used.
-* Secure. Updates are verified using EdDSA signatures and Apple Code Signing. Supports Sandboxed applications in Sparkle 2.
+* Secure. Updates are verified using ML-DSA/EdDSA signatures and Apple Code Signing. Supports Sandboxed applications in Sparkle 2.
 * Fast. Supports delta updates which only patch files that have changed and atomic-safe installs.
 * Easy to install. Sparkle requires no code in your app, and only needs static files on a web server.
 * Customizable. Sparkle 2 supports plugging in a custom UI for updates.

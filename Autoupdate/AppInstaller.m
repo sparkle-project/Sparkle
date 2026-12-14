@@ -289,12 +289,12 @@ static const NSTimeInterval SUTerminationRequestTargetWaitDelay = 2.0;
             success = NO;
         } else {
             // Delta, package updates, and apps with SUVerifyUpdateBeforeExtraction will require validation before extraction
-            // Otherwise normal application updates are a bit more lenient allowing developers to change one of apple dev ID or EdDSA keys after extraction
+            // Otherwise normal application updates are a bit more lenient allowing developers to change one of apple dev ID or Sparkle signing keys after extraction
             BOOL archiveTypeMustValidateBeforeExtraction = [[unarchiver class] mustValidateBeforeExtraction];
             BOOL needsPrevalidation = verifyBeforeExtraction || archiveTypeMustValidateBeforeExtraction || ![_installationType isEqualToString:SPUInstallationTypeApplication];
 
             if (needsPrevalidation) {
-                // EdDSA signing is required, so host must have public keys
+                // Sparkle signing is required, so host must have public keys
                 if (![_updateValidator validateHostHasPublicKeys:&prevalidationError]) {
                     success = NO;
                 } else {

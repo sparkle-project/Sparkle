@@ -46,7 +46,7 @@ class SUFeedSignatureVerifierTest: XCTestCase {
         
         let initialAppcastData = try! Data(contentsOf: appcastURL)
         
-        let publicKeys = SUPublicKeys(ed: publicEdKey.base64EncodedString(), dsa: nil)
+        let publicKeys = SUPublicKeys(ed: publicEdKey.base64EncodedString(), mlDsa: nil, dsa: nil)
         let signatureVerifier = SUSignatureVerifier(publicKeys: publicKeys)
         
         // The content should be the same as the initial appcast data which isn't signed yet

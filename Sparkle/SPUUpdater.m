@@ -338,10 +338,23 @@ NSString *const SUUpdaterAppcastNotificationKey = @"SUUpdaterAppCastNotification
         return NO;
     }
 
+    if (publicKeys.mlDsaPubKeyStatus == SUSigningInputStatusInvalid) {
+        if (error != NULL) {
+            NSString *description;
+            if (publicKeys.ed25519PubKeyStatus != SUSigningInputStatusPresent) {
+                description = [NSString stringWithFormat:@"The ML-DSA public key requires a valid EdDSA public key to also be provided for %@.", hostName];
+            } else {
+                description = [NSString stringWithFormat:@"The ML-DSA public key is not valid for %@.", hostName];
+            }
+            *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUNoPublicDSAFoundError userInfo:@{ NSLocalizedDescriptionKey: description }];
+        }
+        return NO;
+    }
+
     if (!hasAnyPublicKey) {
         if ((feedURL != nil && !servingOverHttps) || ![SUCodeSigningVerifier bundleAtURLIsCodeSigned:[[self hostBundle] bundleURL]]) {
             if (error != NULL) {
-                *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUNoPublicDSAFoundError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"For security reasons, updates need to be signed with an EdDSA key for %@. Visit Sparkle's documentation for more information.", hostName] }];
+                *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUNoPublicDSAFoundError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"For security reasons, updates need to be signed with Sparkle signing keys for %@. Visit Sparkle's documentation for more information.", hostName] }];
             }
             return NO;
         } else {
@@ -349,11 +362,11 @@ NSString *const SUUpdaterAppcastNotificationKey = @"SUUpdaterAppCastNotification
             
             if (verifyBeforeExtraction) {
                 if (error != NULL) {
-                    *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUNoPublicDSAFoundError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"For security reasons, updates need to be signed with an EdDSA key because %@ is specified for %@. Visit Sparkle's documentation for more information.", SUVerifyUpdateBeforeExtractionKey, hostName] }];
+                    *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUNoPublicDSAFoundError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"For security reasons, updates need to be signed with Sparkle signing keys because %@ is specified for %@. Visit Sparkle's documentation for more information.", SUVerifyUpdateBeforeExtractionKey, hostName] }];
                 }
                 return NO;
             } else if (_updatingMainBundle && !_loggedNoSecureKeyWarning) {
-                SULog(SULogLevelError, @"Error: Serving updates without an EdDSA key and only using Apple Code Signing is deprecated and may be unsupported in a future release. Visit Sparkle's documentation for more information: https://sparkle-project.org/documentation/#3-segue-for-security-concerns");
+                SULog(SULogLevelError, @"Error: Serving updates without Sparkle signing keys and only using Apple Code Signing is deprecated and may be unsupported in a future release. Visit Sparkle's documentation for more information: https://sparkle-project.org/documentation#3-segue-for-security-concerns");
                 
                 _loggedNoSecureKeyWarning = YES;
             }
@@ -362,7 +375,7 @@ NSString *const SUUpdaterAppcastNotificationKey = @"SUUpdaterAppCastNotification
         // No EdDSA key is available, so app must be using DSA
         if (_updatingMainBundle) {
             if (error != NULL) {
-                *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUNoPublicDSAFoundError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"For security reasons, updates need to be signed with an EdDSA key for %@. Please migrate to using EdDSA (ed25519). Visit Sparkle's documentation for migration information: https://sparkle-project.org/documentation/#3-segue-for-security-concerns.", hostName] }];
+                *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUNoPublicDSAFoundError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"For security reasons, the signing keys for %@ which are using DSA need to be upgraded. Please visit Sparkle's documentation for migration information: https://sparkle-project.org/documentation#3-segue-for-security-concerns.", hostName] }];
             }
             return NO;
         }

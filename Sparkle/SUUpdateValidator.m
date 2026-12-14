@@ -48,7 +48,7 @@
     
     if (!publicKeys.hasAnyKeys) {
         if (error != NULL) {
-            *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUInsufficientSigningError userInfo:@{ NSLocalizedDescriptionKey: @"Failed to validate update before unarchiving because no (Ed)DSA public key was found in the old app" }];
+            *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUInsufficientSigningError userInfo:@{ NSLocalizedDescriptionKey: @"Failed to validate update before unarchiving because no public key was found in the old app" }];
         }
         
         return NO;
@@ -144,20 +144,20 @@
         // Check to see if we have a package or bundle to validate
         if (isPackage) {
             // If we get here, then the appcast installation type was lying to us.. This error will be caught later when starting the installer.
-            // For package type updates, all we do is check if the EdDSA signature is valid
+            // For package type updates, all we do is check if the Sparkle signing signature is valid
             NSError *innerError = nil;
             SUPublicKeys *publicKeys = host.publicKeys;
             BOOL validationCheckSuccess = [SUSignatureVerifier validatePath:downloadPath withSignatures:signatures withPublicKeys:publicKeys verifierInformation:_verifierInformation error:&innerError];
             if (!validationCheckSuccess) {
                 if (error != NULL) {
-                    *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUValidationError userInfo:@{ NSLocalizedDescriptionKey: @"EdDSA signature validation of the package failed. The update contains an installer package, and valid EdDSA signatures are mandatory for all installer packages. The update will be rejected. Sign the installer with a valid EdDSA key or use an .app bundle update instead.", NSUnderlyingErrorKey: innerError }];
+                    *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUValidationError userInfo:@{ NSLocalizedDescriptionKey: @"Sparkle signing signature validation of the package failed. The update contains an installer package, and valid Sparkle signing signatures are mandatory for all installer packages. The update will be rejected. Sign the installer with a valid Sparkle signing key or use an .app bundle update instead.", NSUnderlyingErrorKey: innerError }];
                 }
             }
             return validationCheckSuccess;
         } else
 #endif
         {
-            // For application bundle updates, we check both the EdDSA and Apple code signing signatures
+            // For application bundle updates, we check both Sparkle signing and Apple code signing signatures
             return [self validateUpdateForHost:host downloadedToPath:downloadPath newBundleURL:installSourceURL signatures:signatures error:error];
         }
     }
@@ -208,17 +208,17 @@
         }
         
         if (_validatedDownloadUsingCodeSigning) {
-            // Old EdDSA key failed on download archive, and Apple Code signing validation was used as a fallback (with SUVerifyUpdateBeforeExtraction set to YES),
+            // Old Sparkle signing key failed on download archive, and Apple Code signing validation was used as a fallback (with SUVerifyUpdateBeforeExtraction set to YES),
             // which means the developer may be rotating keys.
-            // So we must validate new EdDSA key with the new download.
-            // This is a policy to ensure the next update can be updatable with the new EdDSA key (not a security measure).
+            // So we must validate new Sparkle signing key with the new download.
+            // This is a policy to ensure the next update can be updatable with the new Sparkle signing key (not a security measure).
             NSError *validateInnerError = nil;
             BOOL validationCheckSuccess = [SUSignatureVerifier validatePath:downloadPath withSignatures:signatures withPublicKeys:newPublicKeys verifierInformation:_verifierInformation error:&validateInnerError];
             if (!validationCheckSuccess) {
                 if (error != NULL) {
                     NSMutableDictionary *userInfo = [NSMutableDictionary dictionary];
                     
-                    userInfo[NSLocalizedDescriptionKey] = @"(Ed)DSA signature validation failed after using Apple code signing to validate the update archive. The update has a public (Ed)DSA key, but the public key shipped with the update doesn't match the signature. To prevent future problems, the update will be rejected.";
+                    userInfo[NSLocalizedDescriptionKey] = @"Sparkle signing signature validation failed after using Apple code signing to validate the update archive. The update has a public Sparkle signing key, but the public key shipped with the update doesn't match the signature. To prevent future problems, the update will be rejected.";
                     
                     if (validateInnerError != nil) {
                         userInfo[NSUnderlyingErrorKey] = validateInnerError;
@@ -273,7 +273,7 @@
     // Don't allow removal of (Ed)DSA keys
     if (hostHasAnyDSAKey && !updateHasAnyDSAKey) {
         if (error != NULL) {
-            *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUValidationError userInfo:@{ NSLocalizedDescriptionKey: @"A public (Ed)DSA key was found in the old bundle but no public (Ed)DSA key was found in the new update. Sparkle only supports rotation, but not removal of (Ed)DSA keys. Please add an EdDSA key to the new app." }];
+            *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUValidationError userInfo:@{ NSLocalizedDescriptionKey: @"A public Sparkle signing key was found in the old bundle but no public Sparkle signing key was found in the new update. Sparkle only supports rotation, but not removal of Sparkle signing keys. Please add a Sparkle signing key to the new app." }];
         }
         return NO;
     }
