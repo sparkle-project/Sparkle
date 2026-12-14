@@ -230,6 +230,16 @@ static void *SUHostObservableContext = &SUHostObservableContext;
     return [self objectForInfoDictionaryKey:SUPublicEDKeyKey ofClass:NSString.class];
 }
 
+- (NSString *_Nullable)publicMLDSAKey SPU_OBJC_DIRECT
+{
+    NSObject *key = [self objectForInfoDictionaryKey:SUPublicMLDSAKeyKey ofClass:NSObject.class];
+    if (key != nil && ![key isKindOfClass:NSString.class]) {
+        SULog(SULogLevelError, @"Error: %@ must be a string but instead found class %@. The key will be treated as invalid.", SUPublicMLDSAKeyKey, key.className);
+        return @"";
+    }
+    return (NSString *)key;
+}
+
 - (NSString *_Nullable)publicDSAKey SPU_OBJC_DIRECT
 {
     // Maybe the key is just a string in the Info.plist.
@@ -297,6 +307,7 @@ static void *SUHostObservableContext = &SUHostObservableContext;
 - (SUPublicKeys *)publicKeys
 {
     return [[SUPublicKeys alloc] initWithEd:[self publicEDKey]
+                                      mlDsa:[self publicMLDSAKey]
                                         dsa:[self publicDSAKey]];
 }
 

@@ -33,6 +33,7 @@ NSString *const SUSignedFeedFailureExpirationIntervalKey = @"SUSignedFeedFailure
 NSString *const SUPublicDSAKeyKey = @"SUPublicDSAKey";
 NSString *const SUPublicDSAKeyFileKey = @"SUPublicDSAKeyFile";
 NSString *const SUPublicEDKeyKey = @"SUPublicEDKey";
+NSString *const SUPublicMLDSAKeyKey = @"SUPublicMLDSAKey";
 NSString *const SURequireSignedFeedKey = @"SURequireSignedFeed";
 NSString *const SURequireFeedBundleIdentifierKey = @"SURequireFeedBundleIdentifier";
 NSString *const SUVerifyUpdateBeforeExtractionKey = @"SUVerifyUpdateBeforeExtraction";

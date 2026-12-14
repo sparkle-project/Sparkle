@@ -60,10 +60,14 @@ SUPublicKeysDefinitionAttribute
 @property (nonatomic, readonly, nullable) const unsigned char *ed25519PubKey;
 @property (nonatomic, readonly) SUSigningInputStatus ed25519PubKeyStatus;
 
-/// Returns YES if either key is present (though they may be invalid).
+@property (nonatomic, readonly, nullable) const unsigned char *mlDsaPubKey;
+@property (nonatomic, readonly) SUSigningInputStatus mlDsaPubKeyStatus;
+
+/// Returns YES if any key is present (though they may be invalid).
 @property (nonatomic, readonly) BOOL hasAnyKeys;
 
 - (instancetype)initWithEd:(NSString * _Nullable)ed
+                     mlDsa:(NSString * _Nullable)mlDsa
                        dsa:(NSString * _Nullable)dsa;
 
 @end
