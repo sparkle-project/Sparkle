@@ -639,6 +639,7 @@ static NSString *SPUSanitizeUntrustedVersionString(NSString *versionString, NSSt
         }
         if (enclosure) {
             _signatures = [[SUSignatures alloc] initWithEd:[enclosure objectForKey:SUAppcastAttributeEDSignature]
+                                                     mlDsa:[enclosure objectForKey:SUAppcastAttributeMLDSASignature]
 #if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
                                                        dsa:[enclosure objectForKey:SUAppcastAttributeDSASignature]
 #endif
@@ -844,6 +845,7 @@ static NSString *SPUSanitizeUntrustedVersionString(NSString *versionString, NSSt
             }
             
             _releaseNotesSignatures = [[SUSignatures alloc] initWithEd:[releaseNotesLinkDictionary objectForKey:SUAppcastAttributeEDSignature]
+                                                                 mlDsa:nil
     #if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
                                                        dsa:nil
     #endif

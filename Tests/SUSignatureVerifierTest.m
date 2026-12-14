@@ -135,6 +135,7 @@
     SUSignatureVerifier *v = [[SUSignatureVerifier alloc] initWithPublicKeys:pubKeys];
 
     SUSignatures *sig = [[SUSignatures alloc] initWithEd:nil
+                                                   mlDsa:nil
 #if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
                                                      dsa:sigString
 #endif
@@ -150,6 +151,7 @@ static SUSignatures *createSignatures(NSString *edString, NSString *dsaString)
 #endif
     
     SUSignatures *sig = [[SUSignatures alloc] initWithEd:edString
+                                                   mlDsa:nil
 #if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
                                                      dsa:dsaString
 #endif

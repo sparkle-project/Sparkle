@@ -101,9 +101,9 @@ class SUUpdateValidatorTest: XCTestCase {
         }
 
 #if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
-        return SUSignatures(ed: edSig, dsa: dsaSig)
+        return SUSignatures(ed: edSig, mlDsa: nil, dsa: dsaSig)
 #else
-        return SUSignatures(ed: edSig)
+        return SUSignatures(ed: edSig, mlDsa: nil)
 #endif
     }
 
