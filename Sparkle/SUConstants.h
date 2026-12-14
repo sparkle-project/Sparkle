@@ -46,6 +46,7 @@ extern NSString *const SUSignedFeedFailureExpirationIntervalKey;
 extern NSString *const SUPublicDSAKeyKey;
 extern NSString *const SUPublicDSAKeyFileKey;
 extern NSString *const SUPublicEDKeyKey;
+extern NSString *const SUPublicMLDSAKeyKey;
 extern NSString *const SURequireSignedFeedKey;
 extern NSString *const SURequireFeedBundleIdentifierKey;
 extern NSString *const SUVerifyUpdateBeforeExtractionKey;

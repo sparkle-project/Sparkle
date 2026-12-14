@@ -9,6 +9,7 @@
 #import "SUSignatures.h"
 #import <assert.h>
 #import "SULog.h"
+#import "mldsa_native.h"
 
 
 #include "AppKitPrevention.h"
@@ -147,12 +148,15 @@ static BOOL decodeStatus(NSCoder *decoder, NSString *key, SUSigningInputStatus *
 @implementation SUPublicKeys
 {
     unsigned char _ed25519_public_key[32];
+    unsigned char _mldsa_public_key[MLDSA87_PUBLICKEYBYTES];
 }
 
 @synthesize dsaPubKey = _dsaPubKey;
 @synthesize ed25519PubKeyStatus = _ed25519PubKeyStatus;
+@synthesize mlDsaPubKeyStatus = _mlDsaPubKeyStatus;
 
 - (instancetype)initWithEd:(NSString * _Nullable)maybeEd25519
+                     mlDsa:(NSString * _Nullable)maybeMLDSA
                        dsa:(NSString * _Nullable)maybeDsa
 {
     self = [super init];
@@ -170,7 +174,26 @@ static BOOL decodeStatus(NSCoder *decoder, NSString *key, SUSigningInputStatus *
             }
 
             if (_ed25519PubKeyStatus == SUSigningInputStatusInvalid) {
-                SULog(SULogLevelError, @"The provided EdDSA key could not be decoded.");
+                SULog(SULogLevelError, @"The provided public EdDSA key could not be decoded.");
+            }
+        }
+
+        if (maybeMLDSA != nil) {
+            NSData *mlDsa = nil;
+            _mlDsaPubKeyStatus = decode(maybeMLDSA, &mlDsa);
+            if (mlDsa) {
+                if ([mlDsa length] == sizeof(_mldsa_public_key)) {
+                    [mlDsa getBytes:_mldsa_public_key length:sizeof(_mldsa_public_key)];
+                } else {
+                    _mlDsaPubKeyStatus = SUSigningInputStatusInvalid;
+                }
+            }
+
+            if (_mlDsaPubKeyStatus == SUSigningInputStatusInvalid) {
+                SULog(SULogLevelError, @"The provided public ML-DSA key could not be decoded.");
+            } else if (_ed25519PubKeyStatus == SUSigningInputStatusAbsent) {
+                _mlDsaPubKeyStatus = SUSigningInputStatusInvalid;
+                SULog(SULogLevelError, @"The provided public ML-DSA key requires a public EdDSA key to also be provided.");
             }
         }
     }
@@ -190,8 +213,16 @@ static BOOL decodeStatus(NSCoder *decoder, NSString *key, SUSigningInputStatus *
     return NULL;
 }
 
+- (const unsigned char *)mlDsaPubKey {
+    if (_mlDsaPubKeyStatus == SUSigningInputStatusPresent) {
+        return _mldsa_public_key;
+    }
+    return NULL;
+}
+
 - (BOOL)hasAnyKeys {
     return (_ed25519PubKeyStatus != SUSigningInputStatusAbsent) ||
+            (_mlDsaPubKeyStatus != SUSigningInputStatusAbsent) ||
             ([self dsaPubKeyStatus] != SUSigningInputStatusAbsent);
 }
 
