@@ -20,10 +20,13 @@ static NSString *SUDSASignatureStatusKey = @"SUDSASignatureStatus";
 #endif
 static NSString *SUEDSignatureKey = @"SUEDSignature";
 static NSString *SUEDSignatureStatusKey = @"SUEDSignatureStatus";
+static NSString *SUMLDSASignatureKey = @"SUMLDSASignature";
+static NSString *SUMLDSASignatureStatusKey = @"SUMLDSASignatureStatus";
 
 @implementation SUSignatures
 {
     unsigned char _ed25519_signature[64];
+    unsigned char _mldsa_signature[MLDSA87_BYTES];
 }
 
 #if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
@@ -31,6 +34,7 @@ static NSString *SUEDSignatureStatusKey = @"SUEDSignatureStatus";
 @synthesize dsaSignatureStatus = _dsaSignatureStatus;
 #endif
 @synthesize ed25519SignatureStatus = _ed25519SignatureStatus;
+@synthesize mlDsaSignatureStatus = _mlDsaSignatureStatus;
 
 static SUSigningInputStatus decode(NSString *str, NSData * __strong *outData) {
     if (str == nil) {
@@ -47,6 +51,7 @@ static SUSigningInputStatus decode(NSString *str, NSData * __strong *outData) {
 }
 
 - (instancetype)initWithEd:(NSString * _Nullable)maybeEd25519
+                     mlDsa:(NSString * _Nullable)maybeMLDSA
 #if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
                        dsa:(NSString * _Nullable)maybeDsa
 #endif
@@ -74,6 +79,22 @@ static SUSigningInputStatus decode(NSString *str, NSData * __strong *outData) {
                 SULog(SULogLevelError, @"The provided EdDSA signature could not be decoded.");
             }
         }
+
+        if (maybeMLDSA != nil) {
+            NSData *data = nil;
+            _mlDsaSignatureStatus = decode(maybeMLDSA, &data);
+            if (data != nil) {
+                if ([data length] == sizeof(_mldsa_signature)) {
+                    [data getBytes:_mldsa_signature length:sizeof(_mldsa_signature)];
+                } else {
+                    _mlDsaSignatureStatus = SUSigningInputStatusInvalid;
+                }
+            }
+
+            if (_mlDsaSignatureStatus == SUSigningInputStatusInvalid) {
+                SULog(SULogLevelError, @"The provided ML-DSA signature could not be decoded.");
+            }
+        }
     }
     return self;
 }
@@ -81,6 +102,13 @@ static SUSigningInputStatus decode(NSString *str, NSData * __strong *outData) {
 - (const unsigned char *)ed25519Signature {
     if (_ed25519SignatureStatus == SUSigningInputStatusPresent) {
         return _ed25519_signature;
+    }
+    return NULL;
+}
+
+- (const unsigned char *)mlDsaSignature {
+    if (_mlDsaSignatureStatus == SUSigningInputStatusPresent) {
+        return _mldsa_signature;
     }
     return NULL;
 }
@@ -120,6 +148,20 @@ static BOOL decodeStatus(NSCoder *decoder, NSString *key, SUSigningInputStatus *
             }
             [edSignature getBytes:_ed25519_signature length:sizeof(_ed25519_signature)];
         }
+
+        if (!decodeStatus(decoder, SUMLDSASignatureStatusKey, &_mlDsaSignatureStatus)) {
+            return nil;
+        }
+
+        NSData *mlDsaSignature = [decoder decodeObjectOfClass:[NSData class] forKey:SUMLDSASignatureKey];
+        if (mlDsaSignature != nil) {
+            if (mlDsaSignature.length != sizeof(_mldsa_signature)) {
+                return nil;
+            }
+            [mlDsaSignature getBytes:_mldsa_signature length:sizeof(_mldsa_signature)];
+        } else if (_mlDsaSignatureStatus == SUSigningInputStatusPresent) {
+            return nil;
+        }
     }
     return self;
 }
@@ -136,6 +178,11 @@ static BOOL decodeStatus(NSCoder *decoder, NSString *key, SUSigningInputStatus *
     if ([self ed25519Signature] != NULL) {
         NSData *edSignature = [NSData dataWithBytesNoCopy:&_ed25519_signature length:sizeof(_ed25519_signature) freeWhenDone:false];
         [coder encodeObject:edSignature forKey:SUEDSignatureKey];
+    }
+    [coder encodeInteger:_mlDsaSignatureStatus forKey:SUMLDSASignatureStatusKey];
+    if ([self mlDsaSignature] != NULL) {
+        NSData *mlDsaSignature = [NSData dataWithBytesNoCopy:&_mldsa_signature length:sizeof(_mldsa_signature) freeWhenDone:false];
+        [coder encodeObject:mlDsaSignature forKey:SUMLDSASignatureKey];
     }
 }
 
