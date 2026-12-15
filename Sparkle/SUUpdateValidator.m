@@ -186,7 +186,7 @@
         
         [self getHostIsCodeSigned:&hostIsCodeSigned updateIsCodeSigned:&updateIsCodeSigned hostHasAnyDSAKey:&oldHasAnyDSAKey updateHasAnyDSAKey:&newHasAnyDSAKey migratesDSAKeys:NULL hostPublicKeys:publicKeys updatePublicKeys:newPublicKeys hostBundleURL:host.bundle.bundleURL updateBundleURL:installSourceURL];
         
-        if (![self passesBasicUpdatePolicyWithHostIsCodeSigned:hostIsCodeSigned updateIsCodeSigned:updateIsCodeSigned hostHasAnyDSAKey:oldHasAnyDSAKey updateHasAnyDSAKey:newHasAnyDSAKey error:error]) {
+        if (![self passesBasicUpdatePolicyWithHostIsCodeSigned:hostIsCodeSigned updateIsCodeSigned:updateIsCodeSigned hostHasAnyDSAKey:oldHasAnyDSAKey updateHasAnyDSAKey:newHasAnyDSAKey hostMLDSAPubKeyStatus:publicKeys.mlDsaPubKeyStatus updateMLDSAPubKeyStatus:newPublicKeys.mlDsaPubKeyStatus error:error]) {
             return NO;
         }
         
@@ -268,12 +268,19 @@
 }
 
 // This is not essential for security, only a policy
-- (BOOL)passesBasicUpdatePolicyWithHostIsCodeSigned:(BOOL)hostIsCodeSigned updateIsCodeSigned:(BOOL)updateIsCodeSigned hostHasAnyDSAKey:(BOOL)hostHasAnyDSAKey updateHasAnyDSAKey:(BOOL)updateHasAnyDSAKey error:(NSError * __autoreleasing *)error SPU_OBJC_DIRECT
+- (BOOL)passesBasicUpdatePolicyWithHostIsCodeSigned:(BOOL)hostIsCodeSigned updateIsCodeSigned:(BOOL)updateIsCodeSigned hostHasAnyDSAKey:(BOOL)hostHasAnyDSAKey updateHasAnyDSAKey:(BOOL)updateHasAnyDSAKey hostMLDSAPubKeyStatus:(SUSigningInputStatus)hostMLDSAPubKeyStatus updateMLDSAPubKeyStatus:(SUSigningInputStatus)updateMLDSAPubKeyStatus error:(NSError * __autoreleasing *)error SPU_OBJC_DIRECT
 {
     // Don't allow removal of (Ed)DSA keys
     if (hostHasAnyDSAKey && !updateHasAnyDSAKey) {
         if (error != NULL) {
             *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUValidationError userInfo:@{ NSLocalizedDescriptionKey: @"A public Sparkle signing key was found in the old bundle but no public Sparkle signing key was found in the new update. Sparkle only supports rotation, but not removal of Sparkle signing keys. Please add a Sparkle signing key to the new app." }];
+        }
+        return NO;
+    }
+    
+    if (hostMLDSAPubKeyStatus != SUSigningInputStatusAbsent && updateMLDSAPubKeyStatus != SUSigningInputStatusPresent) {
+        if (error != NULL) {
+            *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUValidationError userInfo:@{ NSLocalizedDescriptionKey: @"A public ML-DSA key was found in the old bundle but no valid public ML-DSA key was found in the new update. Sparkle only supports rotation, but not removal of ML-DSA keys. Please add a valid ML-DSA key to the new app, along with a valid EdDSA key which ML-DSA requires." }];
         }
         return NO;
     }
@@ -326,7 +333,7 @@
     
     [self getHostIsCodeSigned:&hostIsCodeSigned updateIsCodeSigned:&updateIsCodeSigned hostHasAnyDSAKey:&oldHasAnyDSAKey updateHasAnyDSAKey:&newHasAnyDSAKey migratesDSAKeys:&migratesDSAKeys hostPublicKeys:publicKeys updatePublicKeys:newPublicKeys hostBundleURL:host.bundle.bundleURL updateBundleURL:newHost.bundle.bundleURL];
     
-    if (![self passesBasicUpdatePolicyWithHostIsCodeSigned:hostIsCodeSigned updateIsCodeSigned:updateIsCodeSigned hostHasAnyDSAKey:oldHasAnyDSAKey updateHasAnyDSAKey:newHasAnyDSAKey error:error]) {
+    if (![self passesBasicUpdatePolicyWithHostIsCodeSigned:hostIsCodeSigned updateIsCodeSigned:updateIsCodeSigned hostHasAnyDSAKey:oldHasAnyDSAKey updateHasAnyDSAKey:newHasAnyDSAKey hostMLDSAPubKeyStatus:publicKeys.mlDsaPubKeyStatus updateMLDSAPubKeyStatus:newPublicKeys.mlDsaPubKeyStatus error:error]) {
         return NO;
     }
 
