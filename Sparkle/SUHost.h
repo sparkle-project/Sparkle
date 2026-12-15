@@ -37,6 +37,7 @@ SUHostDefinitionAttribute
 @property (readonly, nonatomic) BOOL validVersion;
 @property (readonly, nonatomic, copy) NSString *displayVersion;
 @property (readonly, nonatomic) SUPublicKeys *publicKeys;
+- (SUPublicKeys *)publicKeysIncludingMLDSA:(BOOL)includesMLDSA;
 
 @property (getter=isRunningOnReadOnlyVolume, nonatomic, readonly) BOOL runningOnReadOnlyVolume;
 @property (getter=isRunningTranslocated, nonatomic, readonly) BOOL runningTranslocated;

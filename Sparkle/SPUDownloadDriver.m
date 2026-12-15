@@ -34,6 +34,7 @@
 #endif
     SUAppcastItem *_updateItem;
     SUAppcastItem * _Nullable _secondaryUpdateItem;
+    SUSignatures * _Nullable _signatures;
     SUHost *_host;
     NSData *_downloadBookmarkData;
     NSString *_downloadToken;
@@ -142,7 +143,7 @@
     return self;
 }
 
-- (instancetype)initWithUpdateItem:(SUAppcastItem *)updateItem secondaryUpdateItem:(SUAppcastItem * _Nullable)secondaryUpdateItem host:(SUHost *)host userAgent:(NSString * _Nullable)userAgent httpHeaders:(NSDictionary * _Nullable)httpHeaders inBackground:(BOOL)background delegate:(id<SPUDownloadDriverDelegate>)delegate
+- (instancetype)initWithUpdateItem:(SUAppcastItem *)updateItem secondaryUpdateItem:(SUAppcastItem * _Nullable)secondaryUpdateItem signatures:(SUSignatures * _Nullable)signatures host:(SUHost *)host userAgent:(NSString * _Nullable)userAgent httpHeaders:(NSDictionary * _Nullable)httpHeaders inBackground:(BOOL)background delegate:(id<SPUDownloadDriverDelegate>)delegate
 {
     NSURL *updateFileURL = updateItem.fileURL;
     assert(updateFileURL != nil);
@@ -151,6 +152,7 @@
     if (self != nil) {
         _updateItem = updateItem;
         _secondaryUpdateItem = secondaryUpdateItem;
+        _signatures = signatures;
     }
     return self;
 }
@@ -224,7 +226,7 @@
                 SULog(SULogLevelError, @"Warning: Downloader's expected content length (%llu) != Appcast item's length (%llu)", self->_expectedContentLength, self->_updateItem.contentLength);
             }
             
-            SPUDownloadedUpdate *downloadedUpdate = [[SPUDownloadedUpdate alloc] initWithAppcastItem:self->_updateItem secondaryAppcastItem:self->_secondaryUpdateItem downloadBookmarkData:self->_downloadBookmarkData downloadToken:self->_downloadToken];
+            SPUDownloadedUpdate *downloadedUpdate = [[SPUDownloadedUpdate alloc] initWithAppcastItem:self->_updateItem secondaryAppcastItem:self->_secondaryUpdateItem signatures:self->_signatures downloadBookmarkData:self->_downloadBookmarkData downloadToken:self->_downloadToken];
             
             if ([delegate respondsToSelector:@selector(downloadDriverDidDownloadUpdate:)]) {
                 [delegate downloadDriverDidDownloadUpdate:downloadedUpdate];
