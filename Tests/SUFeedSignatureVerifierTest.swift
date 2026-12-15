@@ -60,13 +60,13 @@ class SUFeedSignatureVerifierTest: XCTestCase {
             XCTAssertEqual(initialAppcastData, appcastContentData)
             
             // Trying to verify this file should fail when no signature is present
-            let signatures = SUSignatures(ed: outEdSignatureBase64 as? String, mlDsa: nil, dsa: nil)
+            let signatures = SUSignatures(ed: outEdSignatureBase64 as? String, mlDsa: nil, sha512Digest: nil, dsa: nil)
             
             let verifierInformation = SPUVerifierInformation(expectedVersion: nil, expectedContentLength: outContentLength)
             verifierInformation.actualContentLength = UInt64(appcastContentData.count)
             
             do {
-                try signatureVerifier.verifyData(appcastContentData, signatures: signatures, fileKind: "appcast", verifierInformation: verifierInformation)
+                try signatureVerifier.verifyData(appcastContentData, signatures: signatures, fileKind: .appcast, verifierInformation: verifierInformation)
                 XCTFail("Verification should have failed on unsigned file")
             } catch {
                 XCTAssertNotNil(error)
@@ -101,18 +101,18 @@ class SUFeedSignatureVerifierTest: XCTestCase {
             
             // Verify the signature is correct
             
-            let signatures = SUSignatures(ed: outEdSignatureBase64! as String, mlDsa: nil, dsa: nil)
+            let signatures = SUSignatures(ed: outEdSignatureBase64! as String, mlDsa: nil, sha512Digest: nil, dsa: nil)
             let verifierInformation = SPUVerifierInformation(expectedVersion: nil, expectedContentLength: UInt64(appcastDataWithSigningWarning.count))
             verifierInformation.actualContentLength = UInt64(contentSignedAppcastData.count)
             
-            try! signatureVerifier.verifyData(contentSignedAppcastData, signatures: signatures, fileKind: "appcast", verifierInformation: verifierInformation)
+            try! signatureVerifier.verifyData(contentSignedAppcastData, signatures: signatures, fileKind: .appcast, verifierInformation: verifierInformation)
             
             // Insert a byte somewhere in the middle and ensure signing validation fails
             var modifiedInvalidSignedAppcastData = signedAppcastData
             modifiedInvalidSignedAppcastData.insert(62, at: signedAppcastData.count / 2)
             
             do {
-                try signatureVerifier.verifyData(modifiedInvalidSignedAppcastData, signatures: signatures, fileKind: "appcast", verifierInformation: nil)
+                try signatureVerifier.verifyData(modifiedInvalidSignedAppcastData, signatures: signatures, fileKind: .appcast, verifierInformation: nil)
                 XCTFail("Signature verification of modified appcast should have failed")
             } catch {
                 XCTAssertNotNil(error)
@@ -123,8 +123,8 @@ class SUFeedSignatureVerifierTest: XCTestCase {
             
             let modifiedSignedAppcastDataContent = SPUExtractAppcastContent(modifiedSignedAppcastData, &outEdSignatureBase64, nil, &outContentLength)
             
-            let signaturesAfterModification = SUSignatures(ed: outEdSignatureBase64! as String, mlDsa: nil, dsa: nil)
-            try! signatureVerifier.verifyData(modifiedSignedAppcastDataContent, signatures: signaturesAfterModification, fileKind: "appcast", verifierInformation: nil)
+            let signaturesAfterModification = SUSignatures(ed: outEdSignatureBase64! as String, mlDsa: nil, sha512Digest: nil, dsa: nil)
+            try! signatureVerifier.verifyData(modifiedSignedAppcastDataContent, signatures: signaturesAfterModification, fileKind: .appcast, verifierInformation: nil)
         }
     }
     

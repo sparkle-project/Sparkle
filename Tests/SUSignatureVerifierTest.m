@@ -136,6 +136,7 @@
 
     SUSignatures *sig = [[SUSignatures alloc] initWithEd:nil
                                                    mlDsa:nil
+                                            sha512Digest:nil
 #if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
                                                      dsa:sigString
 #endif
@@ -152,6 +153,7 @@ static SUSignatures *createSignatures(NSString *edString, NSString *dsaString)
     
     SUSignatures *sig = [[SUSignatures alloc] initWithEd:edString
                                                    mlDsa:nil
+                                            sha512Digest:nil
 #if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
                                                      dsa:dsaString
 #endif

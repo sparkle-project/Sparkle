@@ -10,6 +10,7 @@
 #import <assert.h>
 #import "SULog.h"
 #import "mldsa_native.h"
+#include <CommonCrypto/CommonDigest.h>
 
 
 #include "AppKitPrevention.h"
@@ -22,11 +23,14 @@ static NSString *SUEDSignatureKey = @"SUEDSignature";
 static NSString *SUEDSignatureStatusKey = @"SUEDSignatureStatus";
 static NSString *SUMLDSASignatureKey = @"SUMLDSASignature";
 static NSString *SUMLDSASignatureStatusKey = @"SUMLDSASignatureStatus";
+static NSString *SUSHA512DigestKey = @"SUSHA512Digest";
+static NSString *SUSHA512DigestStatusKey = @"SUSHA512DigestStatus";
 
 @implementation SUSignatures
 {
     unsigned char _ed25519_signature[64];
     unsigned char _mldsa_signature[MLDSA87_BYTES];
+    unsigned char _sha512_digest[CC_SHA512_DIGEST_LENGTH];
 }
 
 #if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
@@ -35,6 +39,7 @@ static NSString *SUMLDSASignatureStatusKey = @"SUMLDSASignatureStatus";
 #endif
 @synthesize ed25519SignatureStatus = _ed25519SignatureStatus;
 @synthesize mlDsaSignatureStatus = _mlDsaSignatureStatus;
+@synthesize sha512DigestStatus = _sha512DigestStatus;
 
 static SUSigningInputStatus decode(NSString *str, NSData * __strong *outData) {
     if (str == nil) {
@@ -52,6 +57,7 @@ static SUSigningInputStatus decode(NSString *str, NSData * __strong *outData) {
 
 - (instancetype)initWithEd:(NSString * _Nullable)maybeEd25519
                      mlDsa:(NSString * _Nullable)maybeMLDSA
+              sha512Digest:(NSString * _Nullable)maybeSHA512Digest
 #if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
                        dsa:(NSString * _Nullable)maybeDsa
 #endif
@@ -95,6 +101,22 @@ static SUSigningInputStatus decode(NSString *str, NSData * __strong *outData) {
                 SULog(SULogLevelError, @"The provided ML-DSA signature could not be decoded.");
             }
         }
+
+        if (maybeSHA512Digest != nil) {
+            NSData *data = nil;
+            _sha512DigestStatus = decode(maybeSHA512Digest, &data);
+            if (data != nil) {
+                if ([data length] == sizeof(_sha512_digest)) {
+                    [data getBytes:_sha512_digest length:sizeof(_sha512_digest)];
+                } else {
+                    _sha512DigestStatus = SUSigningInputStatusInvalid;
+                }
+            }
+
+            if (_sha512DigestStatus == SUSigningInputStatusInvalid) {
+                SULog(SULogLevelError, @"The provided SHA-512 digest could not be decoded.");
+            }
+        }
     }
     return self;
 }
@@ -109,6 +131,13 @@ static SUSigningInputStatus decode(NSString *str, NSData * __strong *outData) {
 - (const unsigned char *)mlDsaSignature {
     if (_mlDsaSignatureStatus == SUSigningInputStatusPresent) {
         return _mldsa_signature;
+    }
+    return NULL;
+}
+
+- (const unsigned char *)sha512Digest {
+    if (_sha512DigestStatus == SUSigningInputStatusPresent) {
+        return _sha512_digest;
     }
     return NULL;
 }
@@ -164,6 +193,20 @@ static BOOL decodeStatus(NSCoder *decoder, NSString *key, SUSigningInputStatus *
         } else if (_mlDsaSignatureStatus == SUSigningInputStatusPresent) {
             return nil;
         }
+
+        if (!decodeStatus(decoder, SUSHA512DigestStatusKey, &_sha512DigestStatus)) {
+            return nil;
+        }
+
+        NSData *sha512Digest = [decoder decodeObjectOfClass:[NSData class] forKey:SUSHA512DigestKey];
+        if (sha512Digest != nil) {
+            if (sha512Digest.length != sizeof(_sha512_digest)) {
+                return nil;
+            }
+            [sha512Digest getBytes:_sha512_digest length:sizeof(_sha512_digest)];
+        } else if (_sha512DigestStatus == SUSigningInputStatusPresent) {
+            return nil;
+        }
     }
     return self;
 }
@@ -185,6 +228,11 @@ static BOOL decodeStatus(NSCoder *decoder, NSString *key, SUSigningInputStatus *
     if ([self mlDsaSignature] != NULL) {
         NSData *mlDsaSignature = [NSData dataWithBytesNoCopy:&_mldsa_signature length:sizeof(_mldsa_signature) freeWhenDone:false];
         [coder encodeObject:mlDsaSignature forKey:SUMLDSASignatureKey];
+    }
+    [coder encodeInteger:_sha512DigestStatus forKey:SUSHA512DigestStatusKey];
+    if ([self sha512Digest] != NULL) {
+        NSData *sha512Digest = [NSData dataWithBytesNoCopy:&_sha512_digest length:sizeof(_sha512_digest) freeWhenDone:false];
+        [coder encodeObject:sha512Digest forKey:SUSHA512DigestKey];
     }
 }
 
@@ -240,9 +288,9 @@ static BOOL decodeStatus(NSCoder *decoder, NSString *key, SUSigningInputStatus *
 
             if (_mlDsaPubKeyStatus == SUSigningInputStatusInvalid) {
                 SULog(SULogLevelError, @"The provided public ML-DSA key could not be decoded.");
-            } else if (_ed25519PubKeyStatus == SUSigningInputStatusAbsent) {
+            } else if (_ed25519PubKeyStatus != SUSigningInputStatusPresent) {
                 _mlDsaPubKeyStatus = SUSigningInputStatusInvalid;
-                SULog(SULogLevelError, @"The provided public ML-DSA key requires a public EdDSA key to also be provided.");
+                SULog(SULogLevelError, @"The provided public ML-DSA key requires a valid public EdDSA key to also be provided.");
             }
         }
     }
