@@ -304,11 +304,16 @@ static void *SUHostObservableContext = &SUHostObservableContext;
     return (allowsPackageUpdates == nil || allowsPackageUpdates.boolValue);
 }
 
-- (SUPublicKeys *)publicKeys
+- (SUPublicKeys *)publicKeysIncludingMLDSA:(BOOL)includesMLDSA
 {
     return [[SUPublicKeys alloc] initWithEd:[self publicEDKey]
-                                      mlDsa:[self publicMLDSAKey]
+                                      mlDsa:(includesMLDSA ? [self publicMLDSAKey] : nil)
                                         dsa:[self publicDSAKey]];
+}
+
+- (SUPublicKeys *)publicKeys
+{
+    return [self publicKeysIncludingMLDSA:YES];
 }
 
 - (NSString * _Nullable)publicDSAKeyFileKey

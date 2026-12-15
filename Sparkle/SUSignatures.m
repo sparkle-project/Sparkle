@@ -121,6 +121,26 @@ static SUSigningInputStatus decode(NSString *str, NSData * __strong *outData) {
     return self;
 }
 
+- (SUSignatures *)signaturesWithMLDSASignature:(NSString * _Nullable)mlDsa
+{
+    SUSignatures *signatures = [[SUSignatures alloc] initWithEd:nil
+                                                          mlDsa:mlDsa
+                                                   sha512Digest:nil
+#if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
+                                                            dsa:nil
+#endif
+    ];
+#if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
+    signatures->_dsaSignature = _dsaSignature;
+    signatures->_dsaSignatureStatus = _dsaSignatureStatus;
+#endif
+    memcpy(signatures->_ed25519_signature, _ed25519_signature, sizeof(_ed25519_signature));
+    signatures->_ed25519SignatureStatus = _ed25519SignatureStatus;
+    memcpy(signatures->_sha512_digest, _sha512_digest, sizeof(_sha512_digest));
+    signatures->_sha512DigestStatus = _sha512DigestStatus;
+    return signatures;
+}
+
 - (const unsigned char *)ed25519Signature {
     if (_ed25519SignatureStatus == SUSigningInputStatusPresent) {
         return _ed25519_signature;

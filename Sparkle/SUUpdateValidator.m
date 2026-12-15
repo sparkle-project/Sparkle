@@ -96,7 +96,7 @@
     
     if (error != NULL) {
         NSMutableDictionary<NSString *, id> *userInfo = [[NSMutableDictionary alloc] init];
-        userInfo[NSLocalizedDescriptionKey] = [NSString stringWithFormat:@"(Ed)DSA signature validation before unarchiving failed for update %@", _downloadPath];
+        userInfo[NSLocalizedDescriptionKey] = [NSString stringWithFormat:@"Sparkle signing signature validation before unarchiving failed for update %@", _downloadPath];
         
         if (dsaVerificationError != nil) {
             // This is the primary error
@@ -177,7 +177,10 @@
         SUHost *newHost = [[SUHost alloc] initWithBundle:newBundle];
         
         SUPublicKeys *publicKeys = host.publicKeys;
-        SUPublicKeys *newPublicKeys = newHost.publicKeys;
+        // Leave out the new ML-DSA key if the old app doesn't use ML-DSA, because we may not have downloaded
+        // the detached signature needed by the _validatedDownloadUsingCodeSigning check below.
+        // If the old app does use ML-DSA, the key is needed to check that it isn't being removed.
+        SUPublicKeys *newPublicKeys = [newHost publicKeysIncludingMLDSA:(publicKeys.mlDsaPubKeyStatus != SUSigningInputStatusAbsent)];
         
         BOOL oldHasAnyDSAKey = NO;
         BOOL newHasAnyDSAKey = NO;
@@ -307,6 +310,7 @@
  *
  *  * old and new Code Signing identity are the same and valid
  *
+ *  This validation path isn't supported for ML-DSA because old apps with an ML-DSA key are always validated before extraction
  */
 - (BOOL)validateUpdateForHost:(SUHost *)host downloadedToPath:(NSString *)downloadedPath newBundleURL:(NSURL *)newBundleURL signatures:(SUSignatures *)signatures error:(NSError * __autoreleasing *)error SPU_OBJC_DIRECT
 {
@@ -321,7 +325,10 @@
     SUPublicKeys *publicKeys = host.publicKeys;
 
     SUHost *newHost = [[SUHost alloc] initWithBundle:newBundle];
-    SUPublicKeys *newPublicKeys = newHost.publicKeys;
+    // Through this validation path, the old app cannot contain an ML-DSA public key
+    // So validation must be done without ML-DSA for the public keys in the new update
+    // If the old app doesn't use ML-DSA we may not have downloaded the detached signature to validate.
+    SUPublicKeys *newPublicKeys = [newHost publicKeysIncludingMLDSA:NO];
     
     _verifierInformation.actualVersion = newHost.version;
     

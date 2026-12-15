@@ -10,14 +10,15 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-@class SUAppcastItem;
+@class SUAppcastItem, SUSignatures;
 
 SPU_OBJC_DIRECT_MEMBERS @interface SPUDownloadedUpdate : NSObject
 
-- (instancetype)initWithAppcastItem:(SUAppcastItem *)updateItem secondaryAppcastItem:(SUAppcastItem * _Nullable)secondaryItem downloadBookmarkData:(NSData *)downloadBookmarkData downloadToken:(NSString *)downloadToken;
+- (instancetype)initWithAppcastItem:(SUAppcastItem *)updateItem secondaryAppcastItem:(SUAppcastItem * _Nullable)secondaryItem signatures:(SUSignatures * _Nullable)signatures downloadBookmarkData:(NSData *)downloadBookmarkData downloadToken:(NSString *)downloadToken;
 
 @property (nonatomic, readonly) SUAppcastItem *updateItem;
 @property (nonatomic, readonly, nullable) SUAppcastItem *secondaryUpdateItem;
+@property (nonatomic, readonly, nullable) SUSignatures *signatures;
 
 @property (nonatomic, readonly) NSData *downloadBookmarkData;
 @property (nonatomic, readonly) NSString *downloadToken;

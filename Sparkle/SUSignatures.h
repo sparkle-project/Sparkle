@@ -51,6 +51,10 @@ SUSignaturesDefinitionAttribute
                        dsa:(NSString * _Nullable)dsa
 #endif
 ;
+
+// Create new SUSignatures by adding a detached ML-DSA signature
+- (SUSignatures *)signaturesWithMLDSASignature:(NSString * _Nullable)mlDsa;
+
 @end
 
 #ifndef BUILDING_SPARKLE_TESTS

@@ -79,6 +79,7 @@ extern NSString *const SUAppcastAttributeDeltaFromSparkleLocales;
 extern NSString *const SUAppcastAttributeDSASignature;
 extern NSString *const SUAppcastAttributeEDSignature;
 extern NSString *const SUAppcastAttributeMLDSASignature;
+extern NSString *const SUAppcastAttributeMLDSASignatureURL;
 extern NSString *const SUAppcastAttributeSHA512Digest;
 extern NSString *const SUAppcastAttributeShortVersionString;
 extern NSString *const SUAppcastAttributeVersion;
