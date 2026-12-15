@@ -177,6 +177,7 @@
 		7228797230CDCDC500A0E573 /* libmldsa87.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 7228793E30C8FF5600A0E573 /* libmldsa87.a */; };
 		7228797930D0C0A000A0E573 /* libmldsa87.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 7228793E30C8FF5600A0E573 /* libmldsa87.a */; };
 		7228797A30D0C0AE00A0E573 /* libmldsa87.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 7228793E30C8FF5600A0E573 /* libmldsa87.a */; };
+		7228798530D1B7DC00A0E573 /* libmldsa87.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 7228793E30C8FF5600A0E573 /* libmldsa87.a */; };
 		7229E1B61C97C91100CB50D0 /* SPUUpdateDriver.h in Headers */ = {isa = PBXBuildFile; fileRef = 7229E1B51C97C91100CB50D0 /* SPUUpdateDriver.h */; };
 		7229E1BD1C98EFF200CB50D0 /* SPUDownloadDriver.h in Headers */ = {isa = PBXBuildFile; fileRef = 7229E1BB1C98EFF200CB50D0 /* SPUDownloadDriver.h */; };
 		7229E1BE1C98EFF200CB50D0 /* SPUDownloadDriver.m in Sources */ = {isa = PBXBuildFile; fileRef = 7229E1BC1C98EFF200CB50D0 /* SPUDownloadDriver.m */; };
@@ -703,6 +704,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = EA1E282C22B660BE004AA304;
 			remoteInfo = ed25519;
+		};
+		7228798330D1B7D700A0E573 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0867D690FE84028FC02AAC07 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7228792530C8FF5600A0E573;
+			remoteInfo = mldsa87;
 		};
 		725148E8266D918900247C9C /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -1594,6 +1602,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				7228798530D1B7DC00A0E573 /* libmldsa87.a in Frameworks */,
 				72F0EC4D278A5BCA002A876A /* libbsdiff.a in Frameworks */,
 				72F0EC4C278A5BB9002A876A /* libbz2.tbd in Frameworks */,
 				72F0EC4B278A5BB2002A876A /* libxar.tbd in Frameworks */,
@@ -2816,6 +2825,7 @@
 			buildRules = (
 			);
 			dependencies = (
+				7228798430D1B7D700A0E573 /* PBXTargetDependency */,
 				72CCCC19287B3D3D00E7156B /* PBXTargetDependency */,
 				72CCCC17287B3D3400E7156B /* PBXTargetDependency */,
 				61B5F91C09C4CF7200B25A18 /* PBXTargetDependency */,
@@ -4040,6 +4050,11 @@
 			isa = PBXTargetDependency;
 			target = EA1E282C22B660BE004AA304 /* ed25519 */;
 			targetProxy = 7228798130D0C0D300A0E573 /* PBXContainerItemProxy */;
+		};
+		7228798430D1B7D700A0E573 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 7228792530C8FF5600A0E573 /* mldsa87 */;
+			targetProxy = 7228798330D1B7D700A0E573 /* PBXContainerItemProxy */;
 		};
 		725148E9266D918900247C9C /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
