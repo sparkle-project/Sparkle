@@ -19,7 +19,7 @@ IMPORTANT: This file must be re-signed if modifications are made to this file! T
           ]]>
         </description>
         <pubDate>Sat, 26 Jul 2014 15:20:11 +0000</pubDate>
-        <enclosure url="http://localhost:1337/Sparkle_Test_App_Superseding.zip" length="$INSERT_SUPERCEDE2_ARCHIVE_LENGTH" type="application/octet-stream" sparkle:edSignature="$INSERT_SUPERCEDE2_EDDSA_SIGNATURE" />
+        <enclosure url="http://localhost:1337/Sparkle_Test_App_Superseding.zip" length="$INSERT_SUPERCEDE2_ARCHIVE_LENGTH" type="application/octet-stream" sparkle:edSignature="$INSERT_SUPERCEDE2_EDDSA_SIGNATURE" sparkle:mlDsaSignature="$INSERT_SUPERCEDE2_MLDSA_SIGNATURE" />
         </item>
 
         <item>
@@ -33,7 +33,7 @@ IMPORTANT: This file must be re-signed if modifications are made to this file! T
           ]]>
         </description>
         <pubDate>Sat, 26 Jul 2014 15:20:11 +0000</pubDate>
-        <enclosure url="http://localhost:1337/Sparkle_Test_App.zip" length="$INSERT_SUPERCEDE1_ARCHIVE_LENGTH" type="application/octet-stream" sparkle:edSignature="$INSERT_SUPERCEDE1_EDDSA_SIGNATURE" />
+        <enclosure url="http://localhost:1337/Sparkle_Test_App.zip" length="$INSERT_SUPERCEDE1_ARCHIVE_LENGTH" type="application/octet-stream" sparkle:edSignature="$INSERT_SUPERCEDE1_EDDSA_SIGNATURE" sparkle:mlDsaSignature="$INSERT_SUPERCEDE1_MLDSA_SIGNATURE" />
         </item>
 
         <item>
@@ -50,7 +50,7 @@ IMPORTANT: This file must be re-signed if modifications are made to this file! T
           ]]>
         </description>
         <pubDate>Sat, 26 Jul 2014 15:20:11 +0000</pubDate>
-        <enclosure url="http://localhost:1337/Sparkle_Test_App.zip" length="$INSERT_ARCHIVE_LENGTH" type="application/octet-stream" sparkle:edSignature="$INSERT_EDDSA_SIGNATURE" />
+        <enclosure url="http://localhost:1337/Sparkle_Test_App.zip" length="$INSERT_ARCHIVE_LENGTH" type="application/octet-stream" sparkle:edSignature="$INSERT_EDDSA_SIGNATURE" sparkle:mlDsaSignature="$INSERT_MLDSA_SIGNATURE" />
         </item>
     
         <item>
@@ -123,7 +123,8 @@ Note though, Sparkle's markdown support does not support tables or images. It ne
                             sparkle:deltaFrom="$INSERT_DELTA_FROM_VERSION"
                             length="$INSERT_DELTA_ARCHIVE_LENGTH"
                             type="application/octet-stream"
-                            sparkle:edSignature="$INSERT_DELTA_EDDSA_SIGNATURE" />
+                            sparkle:edSignature="$INSERT_DELTA_EDDSA_SIGNATURE"
+                            sparkle:mlDsaSignature="$INSERT_DELTA_MLDSA_SIGNATURE" />
           </sparkle:deltas>
         </item>
         
@@ -154,11 +155,12 @@ Note though, Sparkle's markdown support does not support tables or images. It ne
           ]]>
         </description>
         <pubDate>Sat, 26 Jul 2014 15:20:11 +0000</pubDate>
-        <enclosure url="http://localhost:1337/Sparkle_Test_App.zip" length="$INSERT_ARCHIVE_LENGTH" type="application/octet-stream" sparkle:edSignature="$INSERT_EDDSA_SIGNATURE" />
+        <enclosure url="http://localhost:1337/Sparkle_Test_App.zip" length="$INSERT_ARCHIVE_LENGTH" type="application/octet-stream" sparkle:edSignature="$INSERT_EDDSA_SIGNATURE" sparkle:mlDsaSignature="$INSERT_MLDSA_SIGNATURE" />
         </item>
   </channel>
 </rss>
 <!-- sparkle-signatures:
 edSignature: $INSERT_EDDSA_FEED_SIGNATURE
+mlDsaSignature: $INSERT_MLDSA_FEED_SIGNATURE
 length: $INSERT_FEED_LENGTH
 -->
