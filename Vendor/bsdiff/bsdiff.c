@@ -33,6 +33,7 @@ __FBSDID("$FreeBSD: src/usr.bin/bsdiff/bsdiff/bsdiff.c, v 1.1 2005/08/06 01:59:0
 
 #include <err.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -154,6 +155,13 @@ int bsdiff(int argc, char *argv[])
         goto cleanup;
     }
 
+    /* Sparkle modification: sais() below takes an int length, so it can't sort larger files.
+       Treat the old file as empty in this case, which creates a valid patch
+       that stores the entire new file instead of failing. */
+    if (oldsize > INT_MAX) {
+        oldsize = 0;
+    }
+
     if (((I = (off_t *)malloc(((size_t)oldsize + 1) * sizeof(off_t))) == NULL) ||
         ((V = (off_t *)malloc(((size_t)oldsize + 1) * sizeof(off_t))) == NULL)) {
         warn("Failed to allocate memory for I or V");
@@ -162,7 +170,10 @@ int bsdiff(int argc, char *argv[])
 
     /* Do a suffix sort on the old file. */
     I[0] = oldsize;
-    sais(old, I+1, (int)oldsize);
+    if (sais(old, I+1, (int)oldsize) != 0) {
+        warnx("Failed to sort old file: %s", argv[1]);
+        goto cleanup;
+    }
 
     free(V);
     V = NULL;
