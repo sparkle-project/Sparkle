@@ -29,12 +29,17 @@ NS_ASSUME_NONNULL_BEGIN
 - (nullable instancetype)initWithDictionary:(NSDictionary *)dict relativeToURL:(NSURL * _Nullable)appcastURL stateResolver:(SPUAppcastItemStateResolver *)stateResolver signingValidationStatus:(SPUAppcastSigningValidationStatus)signingValidationStatus failureReason:(NSString * _Nullable __autoreleasing *_Nullable)error;
 
 /**
- The EdDSA and DSA signatures of the update along with their statuses.
+ The Sparkle signatures of the update along with their statuses.
  */
 @property (readonly, nonatomic, nullable) SUSignatures *signatures;
 
 /**
- The EdDSA signature of the external release notes along with its status.
+ The detatched ML-DSA signature URL.
+ */
+@property (readonly, nonatomic, nullable) NSURL *mlDsaSignatureURL;
+
+/**
+ The Sparkle signatures of the external release notes along with its status.
  */
 @property (readonly, nonatomic, nullable) SUSignatures *releaseNotesSignatures;
 
