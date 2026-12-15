@@ -144,11 +144,13 @@ static BOOL loggedPackageUpdateWithUnsignedFeedWarning = NO;
         SUSignatureVerifier *signatureVerifier = [[SUSignatureVerifier alloc] initWithPublicKeys:_host.publicKeys];
         
         NSString *edSignatureBase64 = nil;
+        NSString *mlDsaSignatureBase64 = nil;
         uint64_t contentLength = 0;
-        verifiedAppcastData = SPUExtractAppcastContent(downloadedAppcastData, &edSignatureBase64, NULL, &contentLength);
+        verifiedAppcastData = SPUExtractAppcastContent(downloadedAppcastData, &edSignatureBase64, &mlDsaSignatureBase64, &contentLength);
         
         SUSignatures *signatures = [[SUSignatures alloc] initWithEd:edSignatureBase64
-                                                             mlDsa:nil
+                                                             mlDsa:mlDsaSignatureBase64
+                                                      sha512Digest:nil
 #if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
                                                                dsa:nil
 #endif
@@ -165,7 +167,7 @@ static BOOL loggedPackageUpdateWithUnsignedFeedWarning = NO;
         NSString *initialFailedFeedSigningValidationDateKey = [SUHost mainBundleUserDefaultsKey:SUInitialFailedFeedSigningValidationDateKey forHost:&hostForFailedSigningValidationDate];
         
         NSError *verifyAppcastDataInnerError = nil;
-        if (![signatureVerifier verifyData:verifiedAppcastData signatures:signatures fileKind:@"appcast" verifierInformation:verifierInformation error:&verifyAppcastDataInnerError]) {
+        if (![signatureVerifier verifyData:verifiedAppcastData signatures:signatures fileKind:SUSignatureVerifierFileKindAppcast verifierInformation:verifierInformation error:&verifyAppcastDataInnerError]) {
             // Feed validation failed. Proceed to check if we can operate in safe mode if feed failure expiration interval has passed.
             
             NSNumber *failureExpirationIntervalSetting = [_host doubleNumberForInfoDictionaryKey:SUSignedFeedFailureExpirationIntervalKey];

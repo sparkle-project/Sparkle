@@ -41,8 +41,12 @@ SUSignaturesDefinitionAttribute
 @property (nonatomic, readonly, nullable) const unsigned char *mlDsaSignature;
 @property (nonatomic, readonly) SUSigningInputStatus mlDsaSignatureStatus;
 
+@property (nonatomic, readonly, nullable) const unsigned char *sha512Digest;
+@property (nonatomic, readonly) SUSigningInputStatus sha512DigestStatus;
+
 - (instancetype)initWithEd:(NSString * _Nullable)ed
                      mlDsa:(NSString * _Nullable)mlDsa
+              sha512Digest:(NSString * _Nullable)sha512Digest
 #if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
                        dsa:(NSString * _Nullable)dsa
 #endif
