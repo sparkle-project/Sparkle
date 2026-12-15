@@ -79,7 +79,7 @@
             verifierInformation.actualContentLength = downloadDataToValidate.data.length;
 
             NSError *verifierError = nil;
-            if (![signatureVerifier verifyData:downloadDataToValidate.data signatures:_signatures fileKind:@"release notes" verifierInformation:verifierInformation error:&verifierError]) {
+            if (![signatureVerifier verifyData:downloadDataToValidate.data signatures:_signatures fileKind:SUSignatureVerifierFileKindReleaseNotes verifierInformation:verifierInformation error:&verifierError]) {
                 NSMutableDictionary *userInfo = [NSMutableDictionary dictionaryWithDictionary:@{NSLocalizedDescriptionKey:SULocalizedStringFromTableInBundle(@"The release notes is improperly signed and could not be validated. Please contact the app developer for more information.", SPARKLE_TABLE, SUSparkleBundle(), nil)}];
 
                 if (verifierError != nil) {

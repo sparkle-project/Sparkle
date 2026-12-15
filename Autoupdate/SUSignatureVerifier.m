@@ -18,13 +18,16 @@
 #import "SUErrors.h"
 #import "SPUVerifierInformation.h"
 #import "SUConstants.h"
-#if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
 #include <CommonCrypto/CommonDigest.h>
-#endif
 #import "ed25519.h"
+#import "mldsa_native.h"
 
 
 #include "AppKitPrevention.h"
+
+SUSignatureVerifierFileKind const SUSignatureVerifierFileKindUpdate = @"update";
+SUSignatureVerifierFileKind const SUSignatureVerifierFileKindAppcast = @"appcast";
+SUSignatureVerifierFileKind const SUSignatureVerifierFileKindReleaseNotes = @"release notes";
 
 @implementation SUSignatureVerifier
 {
@@ -86,9 +89,9 @@
 
 - (BOOL)verifyFileAtPath:(NSString *)path signatures:(SUSignatures *)signatures verifierInformation:(SPUVerifierInformation * _Nullable)verifierInformation error:(NSError * __autoreleasing *)error
 {
-    // Data is used only in the case where ed25519 signature is present
+    // Data is used in the cases where ed25519 signature or digest is present
     NSData *data;
-    if (signatures.ed25519SignatureStatus != SUSigningInputStatusPresent) {
+    if (signatures.ed25519SignatureStatus != SUSigningInputStatusPresent && signatures.sha512DigestStatus != SUSigningInputStatusPresent) {
         data = nil;
     } else {
         NSError *dataError = nil;
@@ -111,22 +114,170 @@
         }
     }
     
-    return [self verifyData:data signatures:signatures fileKind:@"update" fromPath:path verifierInformation:verifierInformation error:error];
+    return [self verifyData:data signatures:signatures fileKind:SUSignatureVerifierFileKindUpdate fromPath:path verifierInformation:verifierInformation error:error];
 }
 
-- (BOOL)verifyData:(NSData *)data signatures:(SUSignatures *)signatures fileKind:(NSString *)fileKind verifierInformation:(SPUVerifierInformation * _Nullable)verifierInformation error:(NSError * __autoreleasing *)error
+- (BOOL)verifyData:(NSData *)data signatures:(SUSignatures *)signatures fileKind:(SUSignatureVerifierFileKind)fileKind verifierInformation:(SPUVerifierInformation * _Nullable)verifierInformation error:(NSError * __autoreleasing *)error
 {
     return [self verifyData:data signatures:signatures fileKind:fileKind fromPath:nil verifierInformation:verifierInformation error:error];
 }
 
+static void appendDiscrepancyInformation(NSMutableString *message, NSString *fileKind, NSString * _Nullable path, SPUVerifierInformation * _Nullable verifierInformation)
+{
+    // Elaborate on the error message if we have more information about the download
+    if (verifierInformation != nil) {
+        BOOL reportedDiscrepancy = NO;
+
+        NSString *downloadedFileDescription = (path != nil) ? [NSString stringWithFormat:@"%@ (%@)", fileKind, path.lastPathComponent] : fileKind;
+
+        if (verifierInformation.expectedContentLength > 0 && verifierInformation.actualContentLength > 0) {
+            if (verifierInformation.expectedContentLength != verifierInformation.actualContentLength) {
+                [message appendFormat:@" The downloaded %@ is likely different than the signed file because the expected content length from the appcast item (%llu bytes) differs from the downloaded file length (%llu bytes).", downloadedFileDescription, verifierInformation.expectedContentLength, verifierInformation.actualContentLength];
+                reportedDiscrepancy = YES;
+            }
+        }
+
+        NSString *actualVersion = verifierInformation.actualVersion;
+        if (actualVersion != nil && ![verifierInformation.expectedVersion isEqualToString:actualVersion]) {
+            [message appendFormat:@" The downloaded %@ also has a CFBundleVersion (%@) which differs from the %@ in the appcast item (%@).", downloadedFileDescription, actualVersion, SUAppcastAttributeVersion, verifierInformation.expectedVersion];
+            reportedDiscrepancy = YES;
+        }
+
+        if (!reportedDiscrepancy && verifierInformation.expectedContentLength > 0) {
+            [message appendFormat:@" The downloaded %@ is likely not signed correctly because the file has the expected content length (%llu bytes)%@ which matches the appcast item.", downloadedFileDescription, verifierInformation.actualContentLength, (actualVersion == nil ? @"" : [NSString stringWithFormat:@" and CFBundleVersion (%@)", actualVersion])];
+        }
+    }
+}
+
+- (BOOL)verifySHA512DigestOfData:(NSData * _Nullable)data signatures:(SUSignatures *)signatures fileKind:(SUSignatureVerifierFileKind)fileKind fromPath:(NSString * _Nullable)path verifierInformation:(SPUVerifierInformation * _Nullable)verifierInformation error:(NSError * __autoreleasing *)error SPU_OBJC_DIRECT
+{
+    NSString *failureMessage = nil;
+    switch (signatures.sha512DigestStatus) {
+    case SUSigningInputStatusAbsent:
+        return YES;
+    case SUSigningInputStatusInvalid:
+        failureMessage = [NSString stringWithFormat:@"The %@ has a SHA-512 digest, but it's invalid, so the %@ will automatically be rejected.", fileKind, fileKind];
+        break;
+    case SUSigningInputStatusPresent: {
+        assert(data != nil);
+        CC_SHA512_CTX context;
+        CC_SHA512_Init(&context);
+        const unsigned char *bytes = (const unsigned char *)data.bytes;
+        NSUInteger remainingLength = data.length;
+        while (remainingLength > 0) {
+            CC_LONG chunkLength = (CC_LONG)MIN(remainingLength, (NSUInteger)UINT32_MAX);
+            CC_SHA512_Update(&context, bytes, chunkLength);
+            bytes += chunkLength;
+            remainingLength -= chunkLength;
+        }
+        unsigned char digest[CC_SHA512_DIGEST_LENGTH] = {0};
+        CC_SHA512_Final(digest, &context);
+
+        if (memcmp(digest, signatures.sha512Digest, sizeof(digest)) == 0) {
+            SULog(SULogLevelDefault, @"OK: SHA-512 digest is correct for %@", fileKind);
+            return YES;
+        }
+        NSMutableString *mismatchMessage = [NSMutableString stringWithFormat:@"SHA-512 digest does not match. Data of the %@ being checked is different than data that has been signed.", fileKind];
+        appendDiscrepancyInformation(mismatchMessage, fileKind, path, verifierInformation);
+        failureMessage = [mismatchMessage copy];
+        break;
+    }
+    }
+
+    SULog(SULogLevelError, @"%@", failureMessage);
+
+    if (error != NULL) {
+        *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUValidationError userInfo:@{ NSLocalizedDescriptionKey: failureMessage }];
+    }
+
+    return NO;
+}
+
+- (BOOL)verifyMLDSASignatureOfData:(NSData *)data signatures:(SUSignatures *)signatures fileKind:(SUSignatureVerifierFileKind)fileKind fromPath:(NSString * _Nullable)path verifierInformation:(SPUVerifierInformation * _Nullable)verifierInformation error:(NSError * __autoreleasing *)error SPU_OBJC_DIRECT
+{
+    NSString *failureMessage = nil;
+    switch (_pubKeys.mlDsaPubKeyStatus) {
+    case SUSigningInputStatusAbsent:
+        if (signatures.mlDsaSignatureStatus != SUSigningInputStatusAbsent) {
+            SULog(SULogLevelDefault, @"The %@ has an ML-DSA signature, but it won't be used, because the old app doesn't have an ML-DSA public key", fileKind);
+        }
+        return YES;
+    case SUSigningInputStatusInvalid:
+        failureMessage = [NSString stringWithFormat:@"The app has an invalid ML-DSA public key, so the %@ will automatically be rejected.", fileKind];
+        break;
+    case SUSigningInputStatusPresent:
+        switch (signatures.mlDsaSignatureStatus) {
+        case SUSigningInputStatusAbsent:
+            failureMessage = [NSString stringWithFormat:@"The app has an ML-DSA public key, but there is no ML-DSA signature in the %@, so the %@ will be rejected.", fileKind, fileKind];
+            break;
+        case SUSigningInputStatusInvalid:
+            failureMessage = [NSString stringWithFormat:@"The %@ has an ML-DSA signature, but it's invalid, so the %@ will automatically be rejected.", fileKind, fileKind];
+            break;
+        case SUSigningInputStatusPresent: {
+            if (mldsa_sparkle_verify(signatures.mlDsaSignature, (const uint8_t *)data.bytes, data.length, NULL, 0, _pubKeys.mlDsaPubKey) == 0) {
+                SULog(SULogLevelDefault, @"OK: ML-DSA signature is correct for %@", fileKind);
+                return YES;
+            }
+            NSMutableString *mismatchMessage = [NSMutableString stringWithFormat:@"ML-DSA signature does not match. Data of the %@ being checked is different than data that has been signed, or the public key and the private key are not from the same set.", fileKind];
+            appendDiscrepancyInformation(mismatchMessage, fileKind, path, verifierInformation);
+            failureMessage = [mismatchMessage copy];
+            break;
+        }
+        }
+        break;
+    }
+
+    SULog(SULogLevelError, @"%@", failureMessage);
+
+    if (error != NULL) {
+        *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUValidationError userInfo:@{ NSLocalizedDescriptionKey: failureMessage }];
+    }
+
+    return NO;
+}
+
 // Note the path must be provided for verifying update archives
-- (BOOL)verifyData:(NSData * _Nullable)data signatures:(SUSignatures *)signatures fileKind:(NSString *)fileKind fromPath:(NSString * _Nullable)path verifierInformation:(SPUVerifierInformation * _Nullable)verifierInformation error:(NSError * __autoreleasing *)error SPU_OBJC_DIRECT
+- (BOOL)verifyData:(NSData * _Nullable)data signatures:(SUSignatures *)signatures fileKind:(SUSignatureVerifierFileKind)fileKind fromPath:(NSString * _Nullable)path verifierInformation:(SPUVerifierInformation * _Nullable)verifierInformation error:(NSError * __autoreleasing *)error SPU_OBJC_DIRECT
 {
     if (!signatures) {
         if (error != NULL) {
             *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUValidationError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"No signatures given to verify data for %@", fileKind] }];
         }
         return NO;
+    }
+
+    if (_pubKeys.mlDsaPubKeyStatus == SUSigningInputStatusInvalid) {
+        NSString *message = [NSString stringWithFormat:@"The app has an invalid ML-DSA public key, so the %@ will automatically be rejected.", fileKind];
+        SULog(SULogLevelError, @"%@", message);
+
+        if (error != NULL) {
+            *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUValidationError userInfo:@{ NSLocalizedDescriptionKey: message }];
+        }
+
+        return NO;
+    }
+
+    if (![self verifySHA512DigestOfData:data signatures:signatures fileKind:fileKind fromPath:path verifierInformation:verifierInformation error:error]) {
+        return NO;
+    }
+
+    // Release notes only requires sha512 digest.
+    // If no digest is provided then we will continue to see if it has edSignature to verify (assuming ML-DSA is not used)
+    if ([fileKind isEqualToString:SUSignatureVerifierFileKindReleaseNotes]) {
+        if (signatures.sha512DigestStatus == SUSigningInputStatusPresent) {
+            return YES;
+        }
+
+        if (_pubKeys.mlDsaPubKeyStatus != SUSigningInputStatusAbsent) {
+            NSString *message = [NSString stringWithFormat:@"The app has an ML-DSA public key, but there is no SHA-512 digest for the %@, so the %@ will be rejected.", fileKind, fileKind];
+            SULog(SULogLevelError, @"%@", message);
+
+            if (error != NULL) {
+                *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUValidationError userInfo:@{ NSLocalizedDescriptionKey: message }];
+            }
+
+            return NO;
+        }
     }
 
     switch (_pubKeys.ed25519PubKeyStatus) {
@@ -174,8 +325,13 @@
             assert(data != nil);
             if (ed25519_verify(signatures.ed25519Signature, (const unsigned char *)data.bytes, data.length, _pubKeys.ed25519PubKey)) {
                 SULog(SULogLevelDefault, @"OK: EdDSA signature is correct for %@", fileKind);
+
+                if (![self verifyMLDSASignatureOfData:data signatures:signatures fileKind:fileKind fromPath:path verifierInformation:verifierInformation error:error]) {
+                    return NO;
+                }
+                
 #if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
-                // No need to check DSA when EdDSA verification succeeded, unless a DSA signature is provided and it's
+                // No need to check DSA when ML-DSA / EdDSA verification succeeded, unless a DSA signature is provided and it's
                 // erroneously invalid
                 if (signatures.dsaSignatureStatus != SUSigningInputStatusInvalid)
 #endif
@@ -184,32 +340,9 @@
                 }
             } else {
                 NSMutableString *message = [NSMutableString stringWithFormat:@"EdDSA signature does not match. Data of the %@ being checked is different than data that has been signed, or the public key and the private key are not from the same set.", fileKind];
-                
-                // Elaborate on the error message if we have more information about the download archive
-                // If there is verifierInformation it must be for a downloaded update (rather than feed or release notes)
-                if (verifierInformation != nil) {
-                    BOOL reportedDiscrepancy = NO;
-                    
-                    NSString *downloadedFileDescription = (path != nil) ? [NSString stringWithFormat:@"%@ (%@)", fileKind, path.lastPathComponent] : fileKind;
-                    
-                    if (verifierInformation.expectedContentLength > 0 && verifierInformation.actualContentLength > 0) {
-                        if (verifierInformation.expectedContentLength != verifierInformation.actualContentLength) {
-                            [message appendFormat:@" The downloaded %@ is likely different than the signed file because the expected content length from the appcast item (%llu bytes) differs from the downloaded file length (%llu bytes).", downloadedFileDescription, verifierInformation.expectedContentLength, verifierInformation.actualContentLength];
-                            reportedDiscrepancy = YES;
-                        }
-                    }
-                    
-                    NSString *actualVersion = verifierInformation.actualVersion;
-                    if (actualVersion != nil && ![verifierInformation.expectedVersion isEqualToString:actualVersion]) {
-                        [message appendFormat:@" The downloaded %@ also has a CFBundleVersion (%@) which differs from the %@ in the appcast item (%@).", downloadedFileDescription, actualVersion, SUAppcastAttributeVersion, verifierInformation.expectedVersion];
-                        reportedDiscrepancy = YES;
-                    }
-                    
-                    if (!reportedDiscrepancy && verifierInformation.expectedContentLength > 0) {
-                        [message appendFormat:@" The downloaded %@ is likely not signed correctly because the file has the expected content length (%llu bytes)%@ which matches the appcast item.", downloadedFileDescription, verifierInformation.actualContentLength, (actualVersion == nil ? @"" : [NSString stringWithFormat:@" and CFBundleVersion (%@)", actualVersion])];
-                    }
-                }
-                
+
+                appendDiscrepancyInformation(message, fileKind, path, verifierInformation);
+
                 SULog(SULogLevelError, @"%@", [message copy]);
                 
 #if SPARKLE_BUILD_LEGACY_DSA_SUPPORT

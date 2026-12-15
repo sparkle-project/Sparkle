@@ -181,6 +181,11 @@
                         [linkDict setObject:edSignature forKey:SUAppcastAttributeEDSignature];
                     }
                     
+                    NSString *sha512Digest = attributes[SUAppcastAttributeSHA512Digest];
+                    if (sha512Digest != nil) {
+                        [linkDict setObject:sha512Digest forKey:SUAppcastAttributeSHA512Digest];
+                    }
+                    
                     NSString *length = attributes[SUAppcastAttributeLength];
                     if (length != nil) {
                         [linkDict setObject:length forKey:SUAppcastAttributeLength];
