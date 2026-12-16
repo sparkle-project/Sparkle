@@ -53,7 +53,7 @@ func extractVersion(parent: XMLNode) -> String? {
     return nil
 }
 
-func readAppcast(archives: [String: ArchiveItem], appcastURL: URL) throws -> [String: UpdateBranch] {
+func readAppcast(archives: [String: ArchiveItem], appcastURL: URL) throws -> (updateBranches: [String: UpdateBranch], feedSignatures: [String: FeedItemSignatures]) {
     let options: XMLNode.Options = [
         XMLNode.Options.nodeLoadExternalEntitiesNever,
         XMLNode.Options.nodePreserveCDATA,
@@ -76,10 +76,11 @@ func readAppcast(archives: [String: ArchiveItem], appcastURL: URL) throws -> [St
     let channel = channelNodes[0] as! XMLElement
     
     guard let itemNodes = try? channel.nodes(forXPath: "item") else {
-        return [:]
+        return ([:], [:])
     }
     
     var updateBranches: [String: UpdateBranch] = [:]
+    var feedSignatures: [String: FeedItemSignatures] = [:]
     for item in itemNodes {
         guard let item = item as? XMLElement else {
             continue
@@ -145,18 +146,57 @@ func readAppcast(archives: [String: ArchiveItem], appcastURL: URL) throws -> [St
         let updateBranch = UpdateBranch(minimumUpdateVersion: minimumUpdateVersion, minimumSystemVersion: minimumSystemVersion, maximumSystemVersion: maximumSystemVersion, minimumAutoupdateVersion: minimumAutoupdateVersion, hardwareRequirements: hardwareRequirements, channel: sparkleChannel)
         
         updateBranches[version] = updateBranch
+        
+        let feedUpdateSignatures = findElement(name: "enclosure", parent: item).map { FeedSignatures(enclosure: $0) }
+        let feedDeltaSignatures = deltaEnclosures(item: item).mapValues { FeedSignatures(enclosure: $0) }
+        feedSignatures[version] = FeedItemSignatures(update: feedUpdateSignatures, deltas: feedDeltaSignatures)
     }
     
-    return updateBranches
+    return (updateBranches, feedSignatures)
 }
 
-private func signReleaseNotesIfNeeded(element releaseNotesElement: XMLElement, filePath unresolvedReleaseNotesPath: URL, signedReleaseNoteFiles: inout [String: (String, UInt)], requiresSignedAppcast: Bool, disableEmbeddedSignWarning: Bool, keys: PrivateKeys) throws {
+private func deltaEnclosures(item: XMLElement) -> [String: XMLElement] {
+    var enclosures: [String: XMLElement] = [:]
+    guard let deltas = findElement(name: SUAppcastElementDeltas, parent: item) else {
+        return enclosures
+    }
+    
+    for enclosure in deltas.elements(forName: "enclosure") {
+        if let fromVersion = enclosure.attribute(forName: SUAppcastAttributeDeltaFrom)?.stringValue {
+            enclosures[fromVersion] = enclosure
+        }
+    }
+    return enclosures
+}
+
+private func mlDsaAttributes(signature: String?, sha512Digest: String?, archivePath: URL, inlineSignatures: Bool, sparkleNS: String) -> [XMLNode] {
+    guard let signature else {
+        return []
+    }
+    
+    if inlineSignatures {
+        return [XMLNode.attribute(withName: SUAppcastAttributeMLDSASignature, uri: sparkleNS, stringValue: signature) as! XMLNode]
+    } else {
+        guard let sha512Digest else {
+            return []
+        }
+        
+        let signatureURL = percentEncodedPathComponent(mlDsaSignatureFileURL(archivePath: archivePath).lastPathComponent)
+        return [
+            XMLNode.attribute(withName: SUAppcastAttributeMLDSASignatureURL, uri: sparkleNS, stringValue: signatureURL) as! XMLNode,
+            XMLNode.attribute(withName: SUAppcastAttributeSHA512Digest, uri: sparkleNS, stringValue: sha512Digest) as! XMLNode,
+        ]
+    }
+}
+
+private func signReleaseNotesIfNeeded(element releaseNotesElement: XMLElement, filePath unresolvedReleaseNotesPath: URL, signedReleaseNoteFiles: inout [String: (String, UInt, String)], requiresSignedAppcast: Bool, usesMLDSA: Bool, disableEmbeddedSignWarning: Bool, keys: PrivateKeys) throws {
     guard let publicEdKey = keys.publicEdKey, let privateEdKey = keys.privateEdKey else {
         return
     }
     
     let existingEdSignatureAttribute = releaseNotesElement.attribute(forName: SUAppcastAttributeEDSignature)
-    guard requiresSignedAppcast || existingEdSignatureAttribute != nil else {
+    let existingDigestAttribute = releaseNotesElement.attribute(forName: SUAppcastAttributeSHA512Digest)
+    guard requiresSignedAppcast || existingEdSignatureAttribute != nil || existingDigestAttribute != nil else {
         return
     }
     
@@ -164,9 +204,11 @@ private func signReleaseNotesIfNeeded(element releaseNotesElement: XMLElement, f
     
     let releaseNotesBase64Signature: String
     let releaseNotesLength: UInt
-    if let (existingReleaseNotesBase64Signature, existingReleaseNotesLength) = signedReleaseNoteFiles[resolvedReleaseNotesPath.path] {
+    let releaseNotesDigest: String
+    if let (existingReleaseNotesBase64Signature, existingReleaseNotesLength, existingReleaseNotesDigest) = signedReleaseNoteFiles[resolvedReleaseNotesPath.path] {
         releaseNotesBase64Signature = existingReleaseNotesBase64Signature
         releaseNotesLength = existingReleaseNotesLength
+        releaseNotesDigest = existingReleaseNotesDigest
     } else {
         var releaseNotesData = try Data(contentsOf: resolvedReleaseNotesPath)
         
@@ -191,8 +233,9 @@ private func signReleaseNotesIfNeeded(element releaseNotesElement: XMLElement, f
         
         releaseNotesBase64Signature = try edSignature(path: resolvedReleaseNotesPath, publicEdKey: publicEdKey, privateEdKey: privateEdKey)
         releaseNotesLength = UInt(releaseNotesData.count)
+        releaseNotesDigest = sha512Digest(data: releaseNotesData)
         
-        signedReleaseNoteFiles[resolvedReleaseNotesPath.path] = (releaseNotesBase64Signature, releaseNotesLength)
+        signedReleaseNoteFiles[resolvedReleaseNotesPath.path] = (releaseNotesBase64Signature, releaseNotesLength, releaseNotesDigest)
     }
     
     if let existingEdSignatureAttribute {
@@ -200,6 +243,13 @@ private func signReleaseNotesIfNeeded(element releaseNotesElement: XMLElement, f
     } else {
         let signatureAttribute = XMLNode.attribute(withName: SUAppcastAttributeEDSignature, stringValue: releaseNotesBase64Signature) as! XMLNode
         releaseNotesElement.addAttribute(signatureAttribute)
+    }
+    
+    if let existingDigestAttribute {
+        existingDigestAttribute.stringValue = releaseNotesDigest
+    } else if usesMLDSA {
+        let digestAttribute = XMLNode.attribute(withName: SUAppcastAttributeSHA512Digest, stringValue: releaseNotesDigest) as! XMLNode
+        releaseNotesElement.addAttribute(digestAttribute)
     }
     
     if let existingLengthAttribute = releaseNotesElement.attribute(forName: SUAppcastAttributeLength) {
@@ -210,12 +260,24 @@ private func signReleaseNotesIfNeeded(element releaseNotesElement: XMLElement, f
     }
 }
 
-func writeAppcast(appcastDestPath: URL, keys: PrivateKeys, disableEmbeddedSignWarning: Bool, appcast: Appcast, fullReleaseNotesLink: String?, preferToEmbedReleaseNotes: Bool, link: String?, newChannel: String?, newMinimumUpdateVersion: String?, majorVersion: String?, ignoreSkippedUpgradesBelowVersion: String?, phasedRolloutInterval: Int?, criticalUpdateVersion: String?, informationalUpdateVersions: [String]?) throws -> (numNewUpdates: Int, numExistingUpdates: Int, numUpdatesRemoved: Int) {
+func writeAppcast(appcastDestPath: URL, keys: PrivateKeys, disableEmbeddedSignWarning: Bool, appcast: Appcast, fullReleaseNotesLink: String?, preferToEmbedReleaseNotes: Bool, link: String?, newChannel: String?, newMinimumUpdateVersion: String?, majorVersion: String?, ignoreSkippedUpgradesBelowVersion: String?, phasedRolloutInterval: Int?, criticalUpdateVersion: String?, informationalUpdateVersions: [String]?, inlineSignatures: Bool) throws -> (numNewUpdates: Int, numExistingUpdates: Int, numUpdatesRemoved: Int, writtenSignatureFiles: [String]) {
     let appBaseName = appcast.inferredAppName
 
     let sparkleNS = "http://www.andymatuschak.org/xml-namespaces/sparkle"
 
+    let outputOptions: XMLNode.Options = [.nodeCompactEmptyElement, .nodePrettyPrint]
+
     let appcastWasPreviouslySigned: Bool
+    
+    // This state is tracked to determine if we need to re-sign the appcast feed with a new signature
+    // Due to the way ML-DSA hedged signing works, signing a file again may produce a different signature,
+    // and this avoids generating a different signature if the content has not changed.
+    var previousContentData: Data? = nil
+    var previousFormattedData: Data? = nil
+    var previousEdSignature: NSString? = nil
+    var previousMLDSASignature: NSString? = nil
+    var previousContentLength: UInt64 = 0
+    
     var doc: XMLDocument
     do {
         let options: XMLNode.Options = [
@@ -227,7 +289,9 @@ func writeAppcast(appcastDestPath: URL, keys: PrivateKeys, disableEmbeddedSignWa
         let xmlData = try Data(contentsOf: appcastDestPath)
         doc = try XMLDocument(data: xmlData, options: options)
         
-        let contentData = SPUExtractAppcastContent(xmlData, nil, nil, nil)
+        let contentData = SPUExtractAppcastContent(xmlData, &previousEdSignature, &previousMLDSASignature, &previousContentLength)
+        previousContentData = contentData
+        previousFormattedData = doc.xmlData(options: outputOptions)
         appcastWasPreviouslySigned = contentData.count != xmlData.count
     } catch {
         let root = XMLElement(name: "rss")
@@ -312,6 +376,11 @@ func writeAppcast(appcastDestPath: URL, keys: PrivateKeys, disableEmbeddedSignWa
         requiresSignedAppcast = requiresSignedAppcastFromArchives
     }
 
+    let usesMLDSA = previousMLDSASignature != nil || appcast.versionsInFeed.contains(where: { appcast.archives[$0]?.publicMLDSAKey != nil })
+    if requiresSignedAppcast && usesMLDSA && keys.mlDsaKeyPair == nil {
+        throw makeError(code: .insufficientSigningError, "Could not sign \(appcastDestPath.lastPathComponent) due to lack of private ML-DSA key")
+    }
+
     if requiresSignedAppcast && keys.publicEdKey != nil && keys.privateEdKey != nil {
         let existingBundleIdentifiers = Set(channel.elements(forName: SUAppcastElementBundleIdentifier).compactMap({ $0.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines) }))
         let archiveBundleIdentifiers = Set(appcast.versionsInFeed.compactMap({ appcast.archives[$0]?.bundleIdentifier }))
@@ -327,8 +396,10 @@ func writeAppcast(appcastDestPath: URL, keys: PrivateKeys, disableEmbeddedSignWa
 
     // Keep track of already signed release note files so we avoid
     // re-signing the same file in case the developer is using symlinks
-    // Path -> [(EdSignature, Length)]
-    var signedReleaseNoteFiles: [String: (String, UInt)] = [:]
+    // Path -> [(EdSignature, Length, SHA512Digest)]
+    var signedReleaseNoteFiles: [String: (String, UInt, String)] = [:]
+    
+    var mlDsaSignedFiles: [(archivePath: URL, signature: String)] = []
     
     var numNewUpdates = 0
     var numExistingUpdates = 0
@@ -556,7 +627,7 @@ func writeAppcast(appcastDestPath: URL, keys: PrivateKeys, disableEmbeddedSignWa
             releaseNotesElement.stringValue = url.absoluteString
             
             // Sign the release notes
-            try signReleaseNotesIfNeeded(element: releaseNotesElement, filePath: releaseNotesFilePath, signedReleaseNoteFiles: &signedReleaseNoteFiles, requiresSignedAppcast: requiresSignedAppcast, disableEmbeddedSignWarning: disableEmbeddedSignWarning, keys: keys)
+            try signReleaseNotesIfNeeded(element: releaseNotesElement, filePath: releaseNotesFilePath, signedReleaseNoteFiles: &signedReleaseNoteFiles, requiresSignedAppcast: requiresSignedAppcast, usesMLDSA: usesMLDSA, disableEmbeddedSignWarning: disableEmbeddedSignWarning, keys: keys)
         } else if let childIndex = relElement?.index {
             // The update doesn't include a release notes URL. Remove it.
             item.removeChild(at: childIndex)
@@ -591,7 +662,7 @@ func writeAppcast(appcastDestPath: URL, keys: PrivateKeys, disableEmbeddedSignWa
             }
             
             // Sign the localized release notes
-            try signReleaseNotesIfNeeded(element: localizedReleaseNotesElement, filePath: releaseNotesFilePath, signedReleaseNoteFiles: &signedReleaseNoteFiles, requiresSignedAppcast: requiresSignedAppcast, disableEmbeddedSignWarning: disableEmbeddedSignWarning, keys: keys)
+            try signReleaseNotesIfNeeded(element: localizedReleaseNotesElement, filePath: releaseNotesFilePath, signedReleaseNoteFiles: &signedReleaseNoteFiles, requiresSignedAppcast: requiresSignedAppcast, usesMLDSA: usesMLDSA, disableEmbeddedSignWarning: disableEmbeddedSignWarning, keys: keys)
         }
 
         var enclosure = findElement(name: "enclosure", parent: item)
@@ -611,6 +682,7 @@ func writeAppcast(appcastDestPath: URL, keys: PrivateKeys, disableEmbeddedSignWa
         if let sig = update.edSignature {
             attributes.append(XMLNode.attribute(withName: SUAppcastAttributeEDSignature, uri: sparkleNS, stringValue: sig) as! XMLNode)
         }
+        attributes.append(contentsOf: mlDsaAttributes(signature: update.mlDsaSignature, sha512Digest: update.sha512Digest, archivePath: update.archivePath, inlineSignatures: inlineSignatures, sparkleNS: sparkleNS))
 #if GENERATE_APPCAST_BUILD_LEGACY_DSA_SUPPORT
         if let sig = update.dsaSignature {
             attributes.append(XMLNode.attribute(withName: SUAppcastAttributeDSASignature, uri: sparkleNS, stringValue: sig) as! XMLNode)
@@ -645,6 +717,7 @@ func writeAppcast(appcastDestPath: URL, keys: PrivateKeys, disableEmbeddedSignWa
                 if let sig = delta.edSignature {
                     attributes.append(XMLNode.attribute(withName: SUAppcastAttributeEDSignature, uri: sparkleNS, stringValue: sig) as! XMLNode)
                 }
+                attributes.append(contentsOf: mlDsaAttributes(signature: delta.mlDsaSignature, sha512Digest: delta.sha512Digest, archivePath: delta.archivePath, inlineSignatures: inlineSignatures, sparkleNS: sparkleNS))
 #if GENERATE_APPCAST_BUILD_LEGACY_DSA_SUPPORT
                 if let sig = delta.dsaSignature {
                     attributes.append(XMLNode.attribute(withName: SUAppcastAttributeDSASignature, uri: sparkleNS, stringValue: sig) as! XMLNode)
@@ -653,23 +726,90 @@ func writeAppcast(appcastDestPath: URL, keys: PrivateKeys, disableEmbeddedSignWa
                 deltas!.addChild(XMLNode.element(withName: "enclosure", children: nil, attributes: attributes) as! XMLElement)
             }
         }
+        
+        if update.olderDeltas.count > 0 {
+            let olderDeltaEnclosures = deltaEnclosures(item: item)
+            for delta in update.olderDeltas {
+                guard delta.mlDsaSignature != nil, let olderDeltaEnclosure = olderDeltaEnclosures[delta.fromVersion] else {
+                    continue
+                }
+                
+                for attributeName in [SUAppcastAttributeMLDSASignature, SUAppcastAttributeMLDSASignatureURL, SUAppcastAttributeSHA512Digest] {
+                    olderDeltaEnclosure.removeAttribute(forName: attributeName)
+                }
+                for attribute in mlDsaAttributes(signature: delta.mlDsaSignature, sha512Digest: delta.sha512Digest, archivePath: delta.archivePath, inlineSignatures: inlineSignatures, sparkleNS: sparkleNS) {
+                    olderDeltaEnclosure.addAttribute(attribute)
+                }
+            }
+        }
+        
+        if let mlDsaSignature = update.mlDsaSignature {
+            mlDsaSignedFiles.append((update.archivePath, mlDsaSignature))
+        }
+        for delta in update.deltas + update.olderDeltas {
+            if let mlDsaSignature = delta.mlDsaSignature {
+                mlDsaSignedFiles.append((delta.archivePath, mlDsaSignature))
+            }
+        }
     }
 
-    let options: XMLNode.Options = [.nodeCompactEmptyElement, .nodePrettyPrint]
-    let unsignedDocData = doc.xmlData(options: options)
+    let unsignedDocData = doc.xmlData(options: outputOptions)
     
     // Sign the appcast if needed
-    let finalDocData: Data
+    let finalDocData: Data?
     if requiresSignedAppcast, let publicKey = keys.publicEdKey, let privateKey = keys.privateEdKey {
         let contentData = SPUExtractAppcastContent(unsignedDocData, nil, nil, nil)
         let dataToSign = disableEmbeddedSignWarning ? contentData : addSignWarningToAppcast(data: contentData)
-        finalDocData = try signAppcast(data: dataToSign, publicEdKey: publicKey, privateEdKey: privateKey)
+        let mlDsaKeyPair = usesMLDSA ? keys.mlDsaKeyPair : nil
+        
+        let appcastIsUnchanged: Bool
+        if let previousContentData, unsignedDocData == previousFormattedData, dataToSign == contentData, previousContentLength == UInt64(previousContentData.count) {
+            let hasValidEdSignature = isValidEdSignature(previousEdSignature as String?, data: previousContentData, publicKey: publicKey)
+            let hasValidMLDSASignature = mlDsaKeyPair.map { isValidMLDSASignature(previousMLDSASignature as String?, data: previousContentData, publicKey: $0.publicKey) } ?? true
+            appcastIsUnchanged = hasValidEdSignature && hasValidMLDSASignature
+        } else {
+            appcastIsUnchanged = false
+        }
+        
+        if let latestUpdate = appcast.versionsInFeed.lazy.compactMap({ appcast.archives[$0] }).first(where: { $0.publicEdKey != nil }),
+           latestUpdate.publicEdKey != publicKey || (latestUpdate.publicMLDSAKey != nil && latestUpdate.publicMLDSAKey != mlDsaKeyPair?.publicKey) {
+            print("Warning: \(appcastDestPath.lastPathComponent) is signed with keys that do not match the public keys in \(latestUpdate.archivePath.lastPathComponent). Apps that require a signed feed may reject it. Use --account if the app uses keys from another Keychain account (e.g. --account \(legacyDefaultAccount))")
+        }
+        
+        if appcastIsUnchanged {
+            finalDocData = nil
+        } else {
+            let mlDsaSigner: ((Data) throws -> String)? = mlDsaKeyPair.map { keyPair in
+                { try mlDsaSignature(data: $0, secretKey: keyPair.secretKey) }
+            }
+            finalDocData = try signAppcast(data: dataToSign, publicEdKey: publicKey, privateEdKey: privateKey, mlDsaSigner: mlDsaSigner)
+        }
     } else {
         finalDocData = unsignedDocData
     }
     
-    _ = try XMLDocument(data: finalDocData, options: XMLNode.Options()); // Verify that it was generated correctly, which does not always happen!
-    try finalDocData.write(to: appcastDestPath)
+    if let finalDocData {
+        _ = try XMLDocument(data: finalDocData, options: XMLNode.Options()); // Verify that it was generated correctly, which does not always happen!
+    }
     
-    return (numNewUpdates, numExistingUpdates, numUpdatesRemoved)
+    var writtenSignatureFiles: [String] = []
+    if !inlineSignatures {
+        for (archivePath, signature) in mlDsaSignedFiles {
+            if try writeMLDSASignatureFileIfNeeded(signature: signature, archivePath: archivePath) {
+                writtenSignatureFiles.append(mlDsaSignatureFileURL(archivePath: archivePath).lastPathComponent)
+            }
+        }
+    }
+    
+    if let finalDocData {
+        try finalDocData.write(to: appcastDestPath)
+    }
+    
+    if inlineSignatures {
+        for (archivePath, _) in mlDsaSignedFiles {
+            removeMLDSASignatureFile(archivePath: archivePath)
+        }
+    }
+    
+    return (numNewUpdates, numExistingUpdates, numUpdatesRemoved, writtenSignatureFiles)
 }
