@@ -38,10 +38,6 @@
 	<true/>
 	<key>SURequireSignedFeed</key>
 	<true/>
-	<key>SURequireFeedBundleIdentifier</key>
-	<true/>
-	<key>SUVerifyUpdateBeforeExtraction</key>
-	<true/>
 	<key>_SUEnableDebugUpdateCheckIntervals</key>
 	<true/>
 </dict>

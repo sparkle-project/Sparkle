@@ -312,14 +312,16 @@ static BOOL loggedPackageUpdateWithUnsignedFeedWarning = NO;
         BOOL packageUpdate = ![regularItem.installationType isEqualToString:SPUInstallationTypeApplication];
         
         if (packageUpdate && !_host.allowsPackageUpdates) {
-            NSError *packageUpdateError = [NSError errorWithDomain:SUSparkleErrorDomain code:SUAppcastParseError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"The update %@ is rejected because it is a package based update and %@ is disabled for %@.", regularItem.displayVersionString, SUAllowsPackageUpdatesKey, _host.name] }];
+            NSError *packageUpdateError = [NSError errorWithDomain:SUSparkleErrorDomain code:SUAppcastParseError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"The update %@ is rejected because it is a package based update and %@ does not allow them. Set %@ to YES in the app's Info.plist to allow package based updates. It defaults to NO when %@ is present.", regularItem.displayVersionString, _host.name, SUAllowsPackageUpdatesKey, SUPublicMLDSAKeyKey] }];
             
             [delegate didFailToFetchAppcastWithError:[NSError errorWithDomain:SUSparkleErrorDomain code:SUAppcastParseError userInfo:@{ NSLocalizedDescriptionKey: SULocalizedStringFromTableInBundle(@"An error occurred while parsing the update feed.", SPARKLE_TABLE, SUSparkleBundle(), nil), NSUnderlyingErrorKey: packageUpdateError }]];
             
             return;
         }
         
-        if (packageUpdate && !loggedPackageUpdateWithUnsignedFeedWarning && regularItem.signingValidationStatus == SPUAppcastSigningValidationStatusSkipped && [_host.bundle isEqualTo:[NSBundle mainBundle]]) {
+        // We have another warning in SPUUpdater if the developer configures SUAllowsPackageUpdates to be YES
+        // If they don't configure this key and package updates are implicitly allowed, we emit a warning here
+        if (packageUpdate && !loggedPackageUpdateWithUnsignedFeedWarning && regularItem.signingValidationStatus == SPUAppcastSigningValidationStatusSkipped && [_host boolNumberForInfoDictionaryKey:SUAllowsPackageUpdatesKey] == nil && [_host.bundle isEqualTo:[NSBundle mainBundle]]) {
             SULog(SULogLevelError, @"Warning: Found a package based update for %@ but the feed is not signed. It is strongly recommended to enable %@ and sign your feed when distributing package based updates. Other products that use the same Sparkle signing keys should also sign their feeds, or set %@ to NO if they do not distribute package based updates. Visit Sparkle's documentation for more information: https://sparkle-project.org/documentation#signing-feeds", _host.name, SURequireSignedFeedKey, SUAllowsPackageUpdatesKey);
             
             loggedPackageUpdateWithUnsignedFeedWarning = YES;
