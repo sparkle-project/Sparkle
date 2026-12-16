@@ -74,23 +74,31 @@
     }
     
     if (fallbackOnCodeSigning) {
-        SULog(SULogLevelError, @"Failed to validate update archive with (Ed)DSA signing. Trying fallback with Apple notarized code signing verification: %@", dsaVerificationError);
-        
-        // (Ed)DSA validation failed + signed archives are required + regular app update
-        // As fallback for key rotation, check if the archive is notarized with a team ID that matches the host
-        NSError *codeSignError = nil;
-        NSURL *downloadURL = [NSURL fileURLWithPath:_downloadPath isDirectory:NO];
-        
-        if (![SUCodeSigningVerifier codeSignatureIsNotarizedAtDownloadURL:downloadURL andMatchesTeamIDFromOldBundleURL:_host.bundle.bundleURL error:&codeSignError]) {
-            SULog(SULogLevelError, @"Failed to validate update archive with notarized code signing fallback: %@", codeSignError);
+        // Apple code signing verification isn't currently post-quantum safe. We may revisit this policy.
+        if (publicKeys.mlDsaPubKeyStatus != SUSigningInputStatusAbsent) {
+            NSError *fallbackUnavailableError = [NSError errorWithDomain:SUSparkleErrorDomain code:SUValidationError userInfo:@{ NSLocalizedDescriptionKey: @"Falling back to Apple code signing verification is unavailable because the old app uses an ML-DSA public key. The update archive must be signed with the keys that match the old app's public keys." }];
+            SULog(SULogLevelError, @"Failed to validate update archive with Sparkle signing: %@. %@", dsaVerificationError, fallbackUnavailableError.localizedDescription);
             
-            if (codeSignError != nil) {
-                [underlyingErrors addObject:codeSignError];
-            }
+            [underlyingErrors addObject:fallbackUnavailableError];
         } else {
-            _prevalidatedSignature = YES;
-            _validatedDownloadUsingCodeSigning = YES;
-            return YES;
+            SULog(SULogLevelError, @"Failed to validate update archive with (Ed)DSA signing. Trying fallback with Apple Developer ID code signing verification: %@", dsaVerificationError);
+            
+            // (Ed)DSA validation failed + signed archives are required + regular app update
+            // As fallback for key rotation, check if the archive is notarized with a team ID that matches the host
+            NSError *codeSignError = nil;
+            NSURL *downloadURL = [NSURL fileURLWithPath:_downloadPath isDirectory:NO];
+            
+            if (![SUCodeSigningVerifier codeSignatureIsNotarizedAtDownloadURL:downloadURL andMatchesTeamIDFromOldBundleURL:_host.bundle.bundleURL error:&codeSignError]) {
+                SULog(SULogLevelError, @"Failed to validate update archive with notarized code signing fallback: %@", codeSignError);
+                
+                if (codeSignError != nil) {
+                    [underlyingErrors addObject:codeSignError];
+                }
+            } else {
+                _prevalidatedSignature = YES;
+                _validatedDownloadUsingCodeSigning = YES;
+                return YES;
+            }
         }
     }
     

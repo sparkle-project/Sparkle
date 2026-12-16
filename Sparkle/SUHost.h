@@ -46,6 +46,7 @@ SUHostDefinitionAttribute
 @property (nonatomic, readonly) BOOL hasUpdateSecurityPolicy;
 @property (nonatomic, readonly) BOOL requiresSignedAppcast;
 @property (nonatomic, readonly) BOOL requiresFeedBundleIdentifier;
+@property (nonatomic, readonly) BOOL verifiesUpdateBeforeExtraction;
 @property (nonatomic, readonly) BOOL allowsKeyRotationBeforeExtraction;
 @property (nonatomic, readonly) BOOL allowsPackageUpdates;
 
