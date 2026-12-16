@@ -15,6 +15,7 @@
 #import <Sparkle/Sparkle.h>
 #import "SUPopUpTitlebarUserDriver.h"
 #import "SUBinaryDeltaCreate.h"
+#import <CommonCrypto/CommonDigest.h>
 
 @interface SUTestApplicationDelegate () <NSMenuItemValidation, SPUUpdaterDelegate>
 @end
@@ -210,6 +211,13 @@ static NSString *createMLDSASignatureString(const void *bytes, size_t length)
             // in normal app this goes to Info.plist
             static const unsigned char public_key[32] = {121, 17, 79, 45, 155, 141, 51, 169, 188, 110, 91, 102, 182, 147, 215, 225, 252, 202, 110, 231, 200, 215, 62, 171, 40, 145, 237, 128, 130, 44, 150, 89};
             unsigned char signature[64] = {0};
+            
+            // The 2.0 item isn't used in these modes, but it still needs a valid digest for the appcast to parse
+            if ([testMode isEqualToString:@"DELTA_AND_MARKDOWN"] || [testMode isEqualToString:@"SUPERSEDE"]) {
+                NSString *emptyDigestString = [[NSMutableData dataWithLength:CC_SHA512_DIGEST_LENGTH] base64EncodedStringWithOptions:(NSDataBase64EncodingOptions)0];
+                NSUInteger numberOfEmptyDigestReplacements = [appcastContents replaceOccurrencesOfString:@"$INSERT_SHA512_DIGEST" withString:emptyDigestString options:NSLiteralSearch range:NSMakeRange(0, appcastContents.length)];
+                assert(numberOfEmptyDigestReplacements == 1);
+            }
             
             if ([testMode isEqualToString:@"DELTA_AND_MARKDOWN"]) {
                 NSError *deltaCreationError = nil;
@@ -436,7 +444,21 @@ static NSString *createMLDSASignatureString(const void *bytes, size_t length)
                 
                 NSString *mlDsaSignatureString = createMLDSASignatureString(archive.bytes, archive.length);
                 NSUInteger numberOfMLDSASignatureReplacements = [appcastContents replaceOccurrencesOfString:@"$INSERT_MLDSA_SIGNATURE" withString:mlDsaSignatureString options:NSLiteralSearch range:NSMakeRange(0, appcastContents.length)];
-                assert(numberOfMLDSASignatureReplacements == 2);
+                assert(numberOfMLDSASignatureReplacements == 1);
+                
+                NSURL *detachedSignatureURL = [archiveURL URLByAppendingPathExtension:@"mlDsaSignature"];
+                NSError *writeSignatureError = nil;
+                if (![mlDsaSignatureString writeToURL:detachedSignatureURL atomically:NO encoding:NSUTF8StringEncoding error:&writeSignatureError]) {
+                    NSLog(@"Failed to write detached ML-DSA signature with error %@", writeSignatureError);
+                    abort();
+                }
+                
+                unsigned char digest[CC_SHA512_DIGEST_LENGTH] = {0};
+                CC_SHA512(archive.bytes, (CC_LONG)archive.length, digest);
+                NSString *digestString = [[NSData dataWithBytes:digest length:sizeof(digest)] base64EncodedStringWithOptions:(NSDataBase64EncodingOptions)0];
+                
+                NSUInteger numberOfDigestReplacements = [appcastContents replaceOccurrencesOfString:@"$INSERT_SHA512_DIGEST" withString:digestString options:NSLiteralSearch range:NSMakeRange(0, appcastContents.length)];
+                assert(numberOfDigestReplacements == 1);
                 
                 NSRange feedSignaturesPrefixRange = [appcastContents rangeOfString:@"<!-- sparkle-signatures:\n" options:(NSStringCompareOptions)(NSLiteralSearch | NSBackwardsSearch)];
                 assert(feedSignaturesPrefixRange.location != NSNotFound);

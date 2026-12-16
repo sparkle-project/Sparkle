@@ -155,7 +155,7 @@ Note though, Sparkle's markdown support does not support tables or images. It ne
           ]]>
         </description>
         <pubDate>Sat, 26 Jul 2014 15:20:11 +0000</pubDate>
-        <enclosure url="http://localhost:1337/Sparkle_Test_App.zip" length="$INSERT_ARCHIVE_LENGTH" type="application/octet-stream" sparkle:edSignature="$INSERT_EDDSA_SIGNATURE" sparkle:mlDsaSignature="$INSERT_MLDSA_SIGNATURE" />
+        <enclosure url="http://localhost:1337/Sparkle_Test_App.zip" length="$INSERT_ARCHIVE_LENGTH" type="application/octet-stream" sparkle:edSignature="$INSERT_EDDSA_SIGNATURE" sparkle:mlDsaSignatureURL="Sparkle_Test_App.zip.mlDsaSignature" sparkle:sha512Digest="$INSERT_SHA512_DIGEST" />
         </item>
   </channel>
 </rss>
