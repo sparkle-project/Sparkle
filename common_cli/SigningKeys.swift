@@ -63,7 +63,7 @@ func percentEncodedPathComponent(_ pathComponent: String) -> String {
 }
 
 func mlDsaVerify(signature: Data, data: Data, publicKey: Data) -> Bool {
-    guard signature.count == Int(MLDSA87_BYTES) else {
+    guard signature.count == Int(MLDSA87_BYTES), publicKey.count == Int(MLDSA87_PUBLICKEYBYTES) else {
         return false
     }
     let result = signature.withUnsafeBytes { signatureBytes in
@@ -176,7 +176,7 @@ func findKeys(inFile secretFile: String) throws -> SigningKeys {
         }
         secretString = stdinString.trimmingCharacters(in: .whitespacesAndNewlines)
     } else {
-        secretString = try decodeSecretString(filePath: secretFile)
+        secretString = try readSecretString(filePath: secretFile)
     }
 
     if isEncodedPrivateKeyBundle(Data(secretString.utf8)) {

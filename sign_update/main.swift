@@ -73,8 +73,8 @@ struct SignUpdate: ParsableCommand {
     @Flag(name: [.customShort("d"), .customLong("dump")], help: ArgumentHelp("Prints all signing metadata as a JSON object instead of appcast attributes. Signatures are included inline and no detached ML-DSA signature file is written. This option is not supported for signing XML files."))
     var dump: Bool = false
 
-    @Flag(name: [.customShort("i"), .customLong("inline-signature")], help: ArgumentHelp("Outputs the ML-DSA signature inline when signing an update archive. By default, the ML-DSA signature is instead written to a detached <file-path>.\(detachedMLDSASignatureExtension) file beside the archive, overwriting any existing file, and its relative URL and the SHA-512 digest of the archive are output."))
-    var inlineSignature: Bool = false
+    @Flag(name: [.customShort("i"), .customLong("inline-signatures")], help: ArgumentHelp("Outputs the ML-DSA signature inline when signing an update archive. By default, the ML-DSA signature is instead written to a detached <file-path>.\(detachedMLDSASignatureExtension) file beside the archive, overwriting any existing file, and its relative URL and the SHA-512 digest of the archive are output."))
+    var inlineSignatures: Bool = false
 
     @Argument(help: "The update archive, delta update, package (pkg), release notes file, or update feed (xml) to sign or verify. If the file is a update feed (xml), the file will be modified to include the generated signature. If the file is a release notes file, the file may also be updated to include a warning that it is signed (unless --disable-signing-warning is specified).")
     var filePath: String
@@ -148,7 +148,7 @@ struct SignUpdate: ParsableCommand {
             throw ValidationError("--dump option is not supported for signing appcast feeds, which have their signatures embedded.")
         }
 
-        guard !inlineSignature || (!printOnlySignature && !dump && !verify && !self.filePathIsFeed && !self.filePathIsReleaseNotes) else {
+        guard !inlineSignatures || (!printOnlySignature && !dump && !verify && !self.filePathIsFeed && !self.filePathIsReleaseNotes) else {
             throw ValidationError("-i option can only be provided when signing an update archive without --dump or -p.")
         }
 
@@ -314,7 +314,7 @@ struct SignUpdate: ParsableCommand {
                 } else {
                     let mlDsaAttributes: String
                     if let mlDsaSignatureBytes {
-                        if inlineSignature {
+                        if inlineSignatures {
                             mlDsaAttributes = " sparkle:mlDsaSignature=\"\(mlDsaSignatureBytes.base64EncodedString())\""
                         } else {
                             let signatureFileURL = fileURL.appendingPathExtension(detachedMLDSASignatureExtension)

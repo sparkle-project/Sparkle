@@ -480,16 +480,16 @@ struct GenerateKeys: ParsableCommand {
             }
         } else if let importedPrivateKeyFile = importedPrivateKeyFile {
             /// Import mode - import the specified key-pair file
-            let secretBase64File = importedPrivateKeyFile
-            let secretBase64: String
+            let secretFile = importedPrivateKeyFile
+            let secretString: String
             do {
-                secretBase64 = try decodeSecretString(filePath: secretBase64File)
+                secretString = try readSecretString(filePath: secretFile)
             } catch {
                 failure("Failed to read private-key-file: \(error.localizedDescription)")
             }
 
-            if isEncodedPrivateKeyBundle(Data(secretBase64.utf8)) {
-                guard let bundle = decodePrivateKeyBundle(secretBase64),
+            if isEncodedPrivateKeyBundle(Data(secretString.utf8)) {
+                guard let bundle = decodePrivateKeyBundle(secretString),
                       let (_, publicEdKey) = decodePrivateAndPublicEdKeys(secret: bundle.edSecret) else {
                     failure("Failed to decode the EdDSA and ML-DSA private keys from private-key-file.")
                 }
@@ -507,7 +507,7 @@ struct GenerateKeys: ParsableCommand {
 
                 printNewPublicKeysUsage(publicEdKey: publicEdKey, publicMLDSAKey: publicMLDSAKey)
             } else {
-                guard let secret = Data(base64Encoded: secretBase64, options: .init()) else {
+                guard let secret = Data(base64Encoded: secretString, options: .init()) else {
                     failure("Failed to decode base64 encoded key data")
                 }
                 
