@@ -280,7 +280,12 @@ static void *SUHostObservableContext = &SUHostObservableContext;
 
 - (BOOL)requiresFeedBundleIdentifier
 {
-    return [self boolForInfoDictionaryKey:SURequireFeedBundleIdentifierKey];
+    return ([self publicMLDSAKey] != nil && self.requiresSignedAppcast) || [self boolForInfoDictionaryKey:SURequireFeedBundleIdentifierKey];
+}
+
+- (BOOL)verifiesUpdateBeforeExtraction
+{
+    return [self publicMLDSAKey] != nil || [self boolForInfoDictionaryKey:SUVerifyUpdateBeforeExtractionKey];
 }
 
 - (BOOL)allowsKeyRotationBeforeExtraction
@@ -301,7 +306,7 @@ static void *SUHostObservableContext = &SUHostObservableContext;
 - (BOOL)allowsPackageUpdates
 {
     NSNumber *allowsPackageUpdates = [self boolNumberForInfoDictionaryKey:SUAllowsPackageUpdatesKey];
-    return (allowsPackageUpdates == nil || allowsPackageUpdates.boolValue);
+    return (allowsPackageUpdates == nil) ? ([self publicMLDSAKey] == nil) : allowsPackageUpdates.boolValue;
 }
 
 - (SUPublicKeys *)publicKeysIncludingMLDSA:(BOOL)includesMLDSA

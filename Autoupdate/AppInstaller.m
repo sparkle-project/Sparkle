@@ -282,7 +282,7 @@ static const NSTimeInterval SUTerminationRequestTargetWaitDelay = 2.0;
         _updateValidator = [[SUUpdateValidator alloc] initWithDownloadPath:archivePath signatures:_signatures host:_host verifierInformation:_verifierInformation];
         
         // More uncommon archives types (.aar, .yaa) need SUVerifyUpdateBeforeExtraction
-        BOOL verifyBeforeExtraction = [_host boolForInfoDictionaryKey:SUVerifyUpdateBeforeExtractionKey];
+        BOOL verifyBeforeExtraction = _host.verifiesUpdateBeforeExtraction;
         if (!verifyBeforeExtraction && unarchiver.needsVerifyBeforeExtractionKey) {
             prevalidationError = [NSError errorWithDomain:SUSparkleErrorDomain code:SUValidationError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"Extracting %@ archives require setting %@ to YES in the old app. Please visit https://sparkle-project.org/documentation/customization/ for more information.", archivePath.pathExtension, SUVerifyUpdateBeforeExtractionKey] }];
             
@@ -508,7 +508,7 @@ static const NSTimeInterval SUTerminationRequestTargetWaitDelay = 2.0;
             SUHost *host = [[SUHost alloc] initWithBundle:hostBundle];
             
             if (![installationType isEqualToString:SPUInstallationTypeApplication] && !host.allowsPackageUpdates) {
-                [self cleanupAndExitWithStatus:EXIT_FAILURE error:[NSError errorWithDomain:SUSparkleErrorDomain code:SPUInstallerError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"Error: Refusing to install %@ update because %@ is disabled for %@", installationType, SUAllowsPackageUpdatesKey, host.name] }]];
+                [self cleanupAndExitWithStatus:EXIT_FAILURE error:[NSError errorWithDomain:SUSparkleErrorDomain code:SPUInstallerError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"Error: Refusing to install %@ update because %@ does not allow package based updates. Set %@ to YES in the app's Info.plist to allow them. It defaults to NO when %@ is present.", installationType, host.name, SUAllowsPackageUpdatesKey, SUPublicMLDSAKeyKey] }]];
                 return;
             }
             
