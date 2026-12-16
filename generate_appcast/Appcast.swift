@@ -206,7 +206,7 @@ func makeAppcasts(archivesSourceDir: URL, outputPathURL: URL?, cacheDirectory ca
                                 print(update, error)
                             }
                         } else {
-                            print("Warning: SUPublicEDKey in the app \(update.archivePath.path) does not match key EdDSA in the Keychain. Run generate_keys and update Info.plist to match")
+                            print("Warning: SUPublicEDKey in the app \(update.archivePath.path) does not match the EdDSA key used for signing. Run generate_keys and update Info.plist to match, or use --account if the app uses keys from another Keychain account.")
                         }
                     } else {
                         let error = makeError(code: .insufficientSigningError, "Could not sign \(update.archivePath.path) due to lack of private EdDSA key")

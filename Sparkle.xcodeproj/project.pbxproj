@@ -189,6 +189,8 @@
 		72316BD31E0DA8430039EFD9 /* SUUnarchiverNotifier.m in Sources */ = {isa = PBXBuildFile; fileRef = 72316BD21E0DA8430039EFD9 /* SUUnarchiverNotifier.m */; };
 		72316BD41E0DB37E0039EFD9 /* SUUnarchiverNotifier.m in Sources */ = {isa = PBXBuildFile; fileRef = 72316BD21E0DA8430039EFD9 /* SUUnarchiverNotifier.m */; };
 		723414172EBFB482009727E0 /* testappcast_arm64HardwareRequirement.xml in Resources */ = {isa = PBXBuildFile; fileRef = 723414162EBFB482009727E0 /* testappcast_arm64HardwareRequirement.xml */; };
+		7237B30B30D318A000BC783E /* SigningKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72365B2030D318A000943AC4 /* SigningKeys.swift */; };
+		7238859430D318A100A9A367 /* SigningKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72365B2030D318A000943AC4 /* SigningKeys.swift */; };
 		723ABDDB259A9E8600BDB4FA /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 723ABDD9259A9E8600BDB4FA /* InfoPlist.strings */; };
 		723ABE02259A9E9E00BDB4FA /* MainMenu.xib in Resources */ = {isa = PBXBuildFile; fileRef = 723ABE00259A9E9E00BDB4FA /* MainMenu.xib */; };
 		723ABF1B259D055E00BDB4FA /* SUReleaseNotesView.h in Headers */ = {isa = PBXBuildFile; fileRef = 723ABF1A259D055E00BDB4FA /* SUReleaseNotesView.h */; };
@@ -253,6 +255,7 @@
 		725F97841C8AA90000265BE4 /* SUPopUpTitlebarUserDriver.m in Sources */ = {isa = PBXBuildFile; fileRef = 725F97831C8AA90000265BE4 /* SUPopUpTitlebarUserDriver.m */; };
 		725F97A51C8B304D00265BE4 /* SUInstallUpdateViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 725F97A31C8B304D00265BE4 /* SUInstallUpdateViewController.m */; };
 		725F97A61C8B304D00265BE4 /* SUInstallUpdateViewController.xib in Resources */ = {isa = PBXBuildFile; fileRef = 725F97A41C8B304D00265BE4 /* SUInstallUpdateViewController.xib */; };
+		7262B07B30D3188D0023D460 /* libmldsa87.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 7228793E30C8FF5600A0E573 /* libmldsa87.a */; };
 		72666DC62B0B28F4001511B0 /* Secret.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72666DC52B0B28F4001511B0 /* Secret.swift */; };
 		72666DC72B0B28F4001511B0 /* Secret.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72666DC52B0B28F4001511B0 /* Secret.swift */; };
 		72666DC82B0B28F4001511B0 /* Secret.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72666DC52B0B28F4001511B0 /* Secret.swift */; };
@@ -718,6 +721,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 726E07EE1CAF37BD001A286B;
 			remoteInfo = SparkleDownloader;
+		};
+		7260D88D30D3188D0095A5E8 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0867D690FE84028FC02AAC07 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7228792530C8FF5600A0E573;
+			remoteInfo = mldsa87;
 		};
 		726B2B621C645FC900388755 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -1203,6 +1213,7 @@
 		72316BD21E0DA8430039EFD9 /* SUUnarchiverNotifier.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; name = SUUnarchiverNotifier.m; path = Autoupdate/SUUnarchiverNotifier.m; sourceTree = SOURCE_ROOT; };
 		723414162EBFB482009727E0 /* testappcast_arm64HardwareRequirement.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = testappcast_arm64HardwareRequirement.xml; sourceTree = "<group>"; };
 		7235B75E29DFC0120081FE4E /* make-xcframework.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "make-xcframework.sh"; sourceTree = "<group>"; };
+		72365B2030D318A000943AC4 /* SigningKeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SigningKeys.swift; sourceTree = "<group>"; };
 		72366CCC2DC2D1FC003CE62B /* Sparkle.private.modulemap */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.module-map"; path = Sparkle.private.modulemap; sourceTree = "<group>"; };
 		723ABCD7259A9A9D00BDB4FA /* Base */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = Base; path = Base.lproj/Sparkle.strings; sourceTree = "<group>"; };
 		723ABDDA259A9E8600BDB4FA /* Base */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = Base; path = Base.lproj/InfoPlist.strings; sourceTree = "<group>"; };
@@ -1617,6 +1628,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				7262B07B30D3188D0023D460 /* libmldsa87.a in Frameworks */,
 				EA1E285622B6619B004AA304 /* libed25519.a in Frameworks */,
 				EA1E281A22B645F4004AA304 /* libbsdiff.a in Frameworks */,
 				7205C4641E1306BE00E370AE /* libbz2.tbd in Frameworks */,
@@ -2427,6 +2439,7 @@
 			children = (
 				72666DC52B0B28F4001511B0 /* Secret.swift */,
 				72C56E0F2EFEF10B0005A484 /* Signing.swift */,
+				72365B2030D318A000943AC4 /* SigningKeys.swift */,
 			);
 			path = common_cli;
 			sourceTree = "<group>";
@@ -2849,6 +2862,7 @@
 			dependencies = (
 				72CCCC21287B3DA400E7156B /* PBXTargetDependency */,
 				72CCCC1F287B3DA100E7156B /* PBXTargetDependency */,
+				7260D88E30D3188D0095A5E8 /* PBXTargetDependency */,
 			);
 			name = generate_appcast;
 			packageProductDependencies = (
@@ -3623,6 +3637,7 @@
 				7205C45C1E13065800E370AE /* SULog.m in Sources */,
 				7205C4591E13062500E370AE /* SUPipedUnarchiver.m in Sources */,
 				7205C4561E13060D00E370AE /* SUStandardVersionComparator.m in Sources */,
+				7237B30B30D318A000BC783E /* SigningKeys.swift in Sources */,
 				7205C4571E13061F00E370AE /* SUUnarchiver.m in Sources */,
 				7205C4581E13061F00E370AE /* SUUnarchiverNotifier.m in Sources */,
 				7205C4501E1304CE00E370AE /* Unarchive.swift in Sources */,
@@ -3905,6 +3920,7 @@
 				72666DC82B0B28F4001511B0 /* Secret.swift in Sources */,
 				722D112530CDCC6F001A42D3 /* URL+Hashing.swift in Sources */,
 				72C56E112EFEF10B0005A484 /* Signing.swift in Sources */,
+				7238859430D318A100A9A367 /* SigningKeys.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -4060,6 +4076,11 @@
 			isa = PBXTargetDependency;
 			target = 726E07EE1CAF37BD001A286B /* SparkleDownloader */;
 			targetProxy = 725148E8266D918900247C9C /* PBXContainerItemProxy */;
+		};
+		7260D88E30D3188D0095A5E8 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 7228792530C8FF5600A0E573 /* mldsa87 */;
+			targetProxy = 7260D88D30D3188D0095A5E8 /* PBXContainerItemProxy */;
 		};
 		726B2B631C645FC900388755 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
