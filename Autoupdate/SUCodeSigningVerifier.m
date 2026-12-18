@@ -15,6 +15,10 @@
 
 #include "AppKitPrevention.h"
 
+// Available on macOS 14 and later
+// The API is not annotated with availability attribute so we need to weak link it to avoid crash on earlier OS's
+extern const CFStringRef kSecCodeInfoStapledNotarizationTicket __attribute__((weak_import));
+
 @interface NSXPCConnection (Private)
 
 @property (nonatomic, readonly) audit_token_t auditToken;
@@ -349,7 +353,7 @@ static NSString * _Nullable SUTeamIdentifierFromCode(SecStaticCodeRef staticCode
     return ((flags.unsignedIntValue & kSecCodeSignatureAdhoc) != 0);
 }
 
-+ (BOOL)codeSignatureIsValidAtDownloadURL:(NSURL *)downloadURL andMatchesDeveloperIDTeamFromOldBundleURL:(NSURL *)oldBundleURL error:(NSError * __autoreleasing *)error
++ (BOOL)codeSignatureIsNotarizedAtDownloadURL:(NSURL *)downloadURL andMatchesTeamIDFromOldBundleURL:(NSURL *)oldBundleURL error:(NSError * __autoreleasing *)error
 {
     NSString *teamIdentifier = nil;
     NSString *requirementString = nil;
@@ -361,7 +365,7 @@ static NSString * _Nullable SUTeamIdentifierFromCode(SecStaticCodeRef staticCode
     NSError *resultError = nil;
     CFErrorRef cfError = NULL;
     
-    NSString *commonErrorMessage = @"The download archive cannot be validated with Apple Developer ID code signing as fallback (after (Ed)DSA verification has failed)";
+    NSString *commonErrorMessage = @"The download archive cannot be validated with Apple notarization code signing as fallback (after (Ed)DSA verification has failed)";
     
     result = SecStaticCodeCreateWithPath((__bridge CFURLRef)oldBundleURL, kSecCSDefaultFlags, &oldStaticCode);
     if (result != errSecSuccess) {
@@ -382,18 +386,16 @@ static NSString * _Nullable SUTeamIdentifierFromCode(SecStaticCodeRef staticCode
         goto finally;
     }
     
-    // Create a designated requirement with developer ID signing with this team ID
+    // Create a designated requirement with notarization and matching team ID requirement
     // Validate it against code signing check of this archive
     // CertificateIssuedByApple = anchor apple generic
-    // IssuerIsDeveloperID = certificate 1[field.1.2.840.113635.100.6.2.6]
-    // LeafIsDeveloperIDApp = certificate leaf[field.1.2.840.113635.100.6.1.13]
     // DeveloperIDTeamID = certificate leaf[subject.OU]
     // https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements#Xcode-designated-requirement-for-Developer-ID-code
-    requirementString = [NSString stringWithFormat:@"anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] and certificate leaf[field.1.2.840.113635.100.6.1.13] and certificate leaf[subject.OU] = \"%@\"", teamIdentifier];
+    requirementString = [NSString stringWithFormat:@"anchor apple generic and notarized and certificate leaf[subject.OU] = \"%@\"", teamIdentifier];
     
     result = SecRequirementCreateWithString((__bridge CFStringRef)requirementString, kSecCSDefaultFlags, &requirement);
     if (result != errSecSuccess) {
-        resultError = [NSError errorWithDomain:SUSparkleErrorDomain code:SUInsufficientSigningError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"%@. The designated requirement string with a Developer ID requirement with team identifier '%@' could not be created with error %d", commonErrorMessage, teamIdentifier, result] }];
+        resultError = [NSError errorWithDomain:SUSparkleErrorDomain code:SUInsufficientSigningError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"%@. The designated requirement string with a notarized requirement with team identifier '%@' could not be created with error %d", commonErrorMessage, teamIdentifier, result] }];
         
         goto finally;
     }
@@ -433,7 +435,7 @@ static NSString * _Nullable SUTeamIdentifierFromCode(SecStaticCodeRef staticCode
             
             resultError = [NSError errorWithDomain:SUSparkleErrorDomain code:SUInsufficientSigningError userInfo:[userInfo copy]];
         } else if (result == errSecCSReqFailed) {
-            NSString *initialMessage = [NSString stringWithFormat:@"%@. The Apple code signature of new downloaded archive is either not Developer ID code signed, or doesn't have a Team ID that matches the old app version (%@). Please ensure that the archive and app are signed using the same Developer ID certificate.", commonErrorMessage, teamIdentifier];
+            NSString *initialMessage = [NSString stringWithFormat:@"%@. The Apple code signature of new downloaded archive is either not notarized and stapled, or doesn't have a Team ID that matches the old app version (%@). Please ensure that the archive and app are signed using the same Developer ID certificate.", commonErrorMessage, teamIdentifier];
             
             NSDictionary *oldInfo = [self logSigningInfoForCode:oldStaticCode label:@"old info"];
             NSDictionary *newInfo = [self logSigningInfoForCode:downloadStaticCode label:@"new info"];
@@ -448,6 +450,32 @@ static NSString * _Nullable SUTeamIdentifierFromCode(SecStaticCodeRef staticCode
         }
         
         goto finally;
+    }
+    
+    // Try to ensure the archive is stapled otherwise validity check may be unstable on other machines depending on
+    // system cached state and network connectivity
+    if (@available(macOS 14, *)) {
+        if (&kSecCodeInfoStapledNotarizationTicket != NULL) {
+            CFDictionaryRef cfSigningInformation = NULL;
+            result = SecCodeCopySigningInformation(downloadStaticCode, kSecCSContentInformation, &cfSigningInformation);
+            
+            if (result != errSecSuccess) {
+                resultError = [NSError errorWithDomain:SUSparkleErrorDomain code:SUInsufficientSigningError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"%@. The signing information could not be retrieved from the download archive with error %d.", commonErrorMessage, result] }];
+                
+                goto finally;
+            }
+            
+            NSDictionary *signingInformation = CFBridgingRelease(cfSigningInformation);
+            if (signingInformation[(NSString *)kSecCodeInfoStapledNotarizationTicket] == nil) {
+                NSString *message = [NSString stringWithFormat:@"%@. The download archive is notarized but does not have a notarization ticket stapled to it. Please staple the ticket to the archive using xcrun stapler.", commonErrorMessage];
+                
+                SULog(SULogLevelError, @"%@", message);
+                
+                resultError = [NSError errorWithDomain:SUSparkleErrorDomain code:SUInsufficientSigningError userInfo:@{ NSLocalizedDescriptionKey: message }];
+                
+                goto finally;
+            }
+        }
     }
     
 finally:

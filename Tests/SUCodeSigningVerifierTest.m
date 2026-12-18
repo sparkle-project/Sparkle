@@ -24,6 +24,8 @@
     NSURL *_devSignedVersion2AppURL;
     NSURL *_devInvalidSignedAppURL;
     NSURL *_devSignedDiskImageURL;
+    NSURL *_notarizedDiskImageURL;
+    NSURL *_notarizedNotStapledDiskImageURL;
     NSURL *_unsignedDiskImageURL;
     NSURL *_adhocSignedDiskImageURL;
 }
@@ -35,6 +37,8 @@
     NSBundle *unitTestBundle = [NSBundle bundleForClass:[self class]];
     
     _devSignedDiskImageURL = [unitTestBundle URLForResource:@"DevSignedAppVersion2" withExtension:@"dmg"];
+    _notarizedDiskImageURL = [unitTestBundle URLForResource:@"NotarizedAppVersion2" withExtension:@"dmg"];
+    _notarizedNotStapledDiskImageURL = [unitTestBundle URLForResource:@"NotarizedAppNotStapledVersion2" withExtension:@"dmg"];
     _unsignedDiskImageURL = [unitTestBundle URLForResource:@"SparkleTestCodeSign_apfs" withExtension:@"dmg"];
     _adhocSignedDiskImageURL = [unitTestBundle URLForResource:@"SparkleTestCodeSign_apfs_lzma_aux_files_adhoc" withExtension:@"dmg"];
     
@@ -256,38 +260,52 @@
     }
 }
 
-- (void)testValidMatchingDevIdDiskImage
+- (void)testMatchingDevIdDiskImageIsNotarized
 {
     NSError *error = nil;
-    XCTAssertTrue([SUCodeSigningVerifier codeSignatureIsValidAtDownloadURL:_devSignedDiskImageURL andMatchesDeveloperIDTeamFromOldBundleURL:_devSignedAppURL error:&error]);
+    XCTAssertTrue([SUCodeSigningVerifier codeSignatureIsNotarizedAtDownloadURL:_notarizedDiskImageURL andMatchesTeamIDFromOldBundleURL:_devSignedAppURL error:&error]);
     XCTAssertNil(error);
+}
+
+- (void)testMatchingDevIdDiskImageIsNotarizedButNotStapled
+{
+    NSError *error = nil;
+    XCTAssertFalse([SUCodeSigningVerifier codeSignatureIsNotarizedAtDownloadURL:_notarizedNotStapledDiskImageURL andMatchesTeamIDFromOldBundleURL:_devSignedAppURL error:&error]);
+    XCTAssertNotNil(error);
+}
+
+- (void)testMatchingDevIdDiskImageIsNotNotarized
+{
+    NSError *error = nil;
+    XCTAssertFalse([SUCodeSigningVerifier codeSignatureIsNotarizedAtDownloadURL:_devSignedDiskImageURL andMatchesTeamIDFromOldBundleURL:_devSignedAppURL error:&error]);
+    XCTAssertNotNil(error);
 }
 
 - (void)testInvalidMatchingDevIdDiskImageWithAppNoSigning
 {
     NSError *error = nil;
-    XCTAssertFalse([SUCodeSigningVerifier codeSignatureIsValidAtDownloadURL:_devSignedDiskImageURL andMatchesDeveloperIDTeamFromOldBundleURL:_notSignedAppURL error:&error]);
+    XCTAssertFalse([SUCodeSigningVerifier codeSignatureIsNotarizedAtDownloadURL:_notarizedDiskImageURL andMatchesTeamIDFromOldBundleURL:_notSignedAppURL error:&error]);
     XCTAssertNotNil(error);
 }
 
 - (void)testInvalidMatchingDevIdDiskImageWithAppAdhocSigning
 {
     NSError *error = nil;
-    XCTAssertFalse([SUCodeSigningVerifier codeSignatureIsValidAtDownloadURL:_devSignedDiskImageURL andMatchesDeveloperIDTeamFromOldBundleURL:_validSignedAppURL error:&error]);
+    XCTAssertFalse([SUCodeSigningVerifier codeSignatureIsNotarizedAtDownloadURL:_notarizedDiskImageURL andMatchesTeamIDFromOldBundleURL:_validSignedAppURL error:&error]);
     XCTAssertNotNil(error);
 }
 
 - (void)testInvalidMatchWithNoDiskImageSigning
 {
     NSError *error = nil;
-    XCTAssertFalse([SUCodeSigningVerifier codeSignatureIsValidAtDownloadURL:_unsignedDiskImageURL andMatchesDeveloperIDTeamFromOldBundleURL:_validSignedAppURL error:&error]);
+    XCTAssertFalse([SUCodeSigningVerifier codeSignatureIsNotarizedAtDownloadURL:_unsignedDiskImageURL andMatchesTeamIDFromOldBundleURL:_validSignedAppURL error:&error]);
     XCTAssertNotNil(error);
 }
 
 - (void)testInvalidMatchWithAdhocSignedDiskImage
 {
     NSError *error = nil;
-    XCTAssertFalse([SUCodeSigningVerifier codeSignatureIsValidAtDownloadURL:_adhocSignedDiskImageURL andMatchesDeveloperIDTeamFromOldBundleURL:_devSignedAppURL error:&error]);
+    XCTAssertFalse([SUCodeSigningVerifier codeSignatureIsNotarizedAtDownloadURL:_adhocSignedDiskImageURL andMatchesTeamIDFromOldBundleURL:_devSignedAppURL error:&error]);
     XCTAssertNotNil(error);
 }
 
