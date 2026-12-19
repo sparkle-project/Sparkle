@@ -126,7 +126,7 @@ int bsdiff(int argc, char *argv[])
 {
     u_char *old = NULL,*newp = NULL;           /* contents of old, new files */
     off_t oldsize = 0, newsize = 0;     /* length of old, new files */
-    off_t *I = NULL,*V = NULL;                /* arrays used for suffix sort; I is ordering */
+    off_t *I = NULL;                /* array used for suffix sort; I is ordering */
     off_t scan = 0;                 /* position of current match in old file */
     off_t pos = 0;              /* position of current match in new file */
     off_t len = 0;                  /* length of current match */
@@ -162,9 +162,8 @@ int bsdiff(int argc, char *argv[])
         oldsize = 0;
     }
 
-    if (((I = (off_t *)malloc(((size_t)oldsize + 1) * sizeof(off_t))) == NULL) ||
-        ((V = (off_t *)malloc(((size_t)oldsize + 1) * sizeof(off_t))) == NULL)) {
-        warn("Failed to allocate memory for I or V");
+    if ((I = (off_t *)malloc(((size_t)oldsize + 1) * sizeof(off_t))) == NULL) {
+        warn("Failed to allocate memory for I");
         goto cleanup;
     }
 
@@ -175,9 +174,6 @@ int bsdiff(int argc, char *argv[])
         goto cleanup;
     }
 
-    free(V);
-    V = NULL;
-    
     newp = readfile(argv[2], &newsize);
     if (newp == NULL) {
         warn("new file error: %s", argv[2]);
@@ -434,7 +430,6 @@ cleanup:
     free(db);
     free(eb);
     free(I);
-    free(V);
     free(old);
     free(newp);
 
