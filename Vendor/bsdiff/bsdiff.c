@@ -33,6 +33,7 @@ __FBSDID("$FreeBSD: src/usr.bin/bsdiff/bsdiff/bsdiff.c, v 1.1 2005/08/06 01:59:0
 
 #include <err.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -125,7 +126,7 @@ int bsdiff(int argc, char *argv[])
 {
     u_char *old = NULL,*newp = NULL;           /* contents of old, new files */
     off_t oldsize = 0, newsize = 0;     /* length of old, new files */
-    off_t *I = NULL,*V = NULL;                /* arrays used for suffix sort; I is ordering */
+    off_t *I = NULL;                /* array used for suffix sort; I is ordering */
     off_t scan = 0;                 /* position of current match in old file */
     off_t pos = 0;              /* position of current match in new file */
     off_t len = 0;                  /* length of current match */
@@ -154,19 +155,25 @@ int bsdiff(int argc, char *argv[])
         goto cleanup;
     }
 
-    if (((I = (off_t *)malloc(((size_t)oldsize + 1) * sizeof(off_t))) == NULL) ||
-        ((V = (off_t *)malloc(((size_t)oldsize + 1) * sizeof(off_t))) == NULL)) {
-        warn("Failed to allocate memory for I or V");
+    /* Sparkle modification: sais() below takes an int length, so it can't sort larger files.
+       Treat the old file as empty in this case, which creates a valid patch
+       that stores the entire new file instead of failing. */
+    if (oldsize > INT_MAX) {
+        oldsize = 0;
+    }
+
+    if ((I = (off_t *)malloc(((size_t)oldsize + 1) * sizeof(off_t))) == NULL) {
+        warn("Failed to allocate memory for I");
         goto cleanup;
     }
 
     /* Do a suffix sort on the old file. */
     I[0] = oldsize;
-    sais(old, I+1, (int)oldsize);
+    if (sais(old, I+1, (int)oldsize) != 0) {
+        warnx("Failed to sort old file: %s", argv[1]);
+        goto cleanup;
+    }
 
-    free(V);
-    V = NULL;
-    
     newp = readfile(argv[2], &newsize);
     if (newp == NULL) {
         warn("new file error: %s", argv[2]);
@@ -423,7 +430,6 @@ cleanup:
     free(db);
     free(eb);
     free(I);
-    free(V);
     free(old);
     free(newp);
 
