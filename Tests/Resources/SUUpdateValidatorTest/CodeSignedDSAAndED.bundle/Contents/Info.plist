@@ -5,7 +5,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Both</string>
+	<string>CodeSignedDSAAndED</string>
 	<key>CFBundlePackageType</key>
 	<string>BNDL</string>
 	<key>CFBundleSignature</key>
@@ -17,6 +17,6 @@
 	<key>SUPublicDSAKeyFile</key>
 	<string>test-pubkey.pem</string>
 	<key>CFBundleIdentifier</key>
-	<string>org.sparkle-project.Sparkle.SUUpdateValidatorTestBundle.Both</string>
+	<string>org.sparkle-project.Sparkle.SUUpdateValidatorTestBundle.CodeSignedDSAAndED</string>
 </dict>
 </plist>

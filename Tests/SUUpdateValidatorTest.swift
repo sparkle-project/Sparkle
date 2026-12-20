@@ -14,20 +14,26 @@ class SUUpdateValidatorTest: XCTestCase {
         case none = "None"
         case dsaOnly = "DSAOnly"
         case edOnly = "EDOnly"
-        case both = "Both"
+        case dsaAndED = "DSAAndED"
         case codeSignedOnly = "CodeSignedOnly"
-        case codeSignedBoth = "CodeSignedBoth"
+        case codeSignedDSAAndED = "CodeSignedDSAAndED"
         case codeSignedOnlyNew = "CodeSignedOnlyNew"
-        case codeSignedBothNew = "CodeSignedBothNew"
+        case codeSignedDSAAndEDNew = "CodeSignedDSAAndEDNew"
         case codeSignedOldED = "CodeSignedOldED"
         case codeSignedInvalidOnly = "CodeSignedInvalidOnly"
         case codeSignedInvalid = "CodeSignedInvalid"
+        case edAndMLDSA = "EDAndMLDSA"
+        case codeSignedEDAndMLDSA = "CodeSignedEDAndMLDSA"
+        case codeSignedEDAndMLDSANew = "CodeSignedEDAndMLDSANew"
+        case codeSignedEDAndInvalidMLDSA = "CodeSignedEDAndInvalidMLDSA"
 
         var hasAnyKeys: Bool {
             switch self {
             case .none, .codeSignedOnly, .codeSignedOnlyNew, .codeSignedInvalidOnly:
                 return false
-            case .edOnly, .both, .codeSignedBoth, .codeSignedBothNew, .codeSignedOldED, .codeSignedInvalid:
+            case .edOnly, .dsaAndED, .codeSignedDSAAndED, .codeSignedDSAAndEDNew, .codeSignedOldED, .codeSignedInvalid:
+                return true
+            case .edAndMLDSA, .codeSignedEDAndMLDSA, .codeSignedEDAndMLDSANew, .codeSignedEDAndInvalidMLDSA:
                 return true
             case .dsaOnly:
                 return true
@@ -36,9 +42,13 @@ class SUUpdateValidatorTest: XCTestCase {
         
         var isValidCodeSigned: Bool {
             switch self {
-            case .codeSignedOnly, .codeSignedOnlyNew, .codeSignedBothNew, .codeSignedOldED, .codeSignedBoth:
+            case .codeSignedOnly, .codeSignedOnlyNew, .codeSignedDSAAndEDNew, .codeSignedOldED, .codeSignedDSAAndED:
                 return true
-            case .none, .dsaOnly, .edOnly, .both, .codeSignedInvalid, .codeSignedInvalidOnly:
+            case .codeSignedEDAndMLDSA, .codeSignedEDAndMLDSANew, .codeSignedEDAndInvalidMLDSA:
+                return true
+            case .none, .dsaOnly, .edOnly, .dsaAndED, .codeSignedInvalid, .codeSignedInvalidOnly:
+                return false
+            case .edAndMLDSA:
                 return false
             }
         }
@@ -53,22 +63,37 @@ class SUUpdateValidatorTest: XCTestCase {
 #if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
         var dsa: State
 #endif
+        var mlDsa: State = .none
 
-        static let allCases: [SignatureConfig] = State.allCases.flatMap { dsaState in
-            State.allCases.map { edState in
 #if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
-                SignatureConfig(ed: edState, dsa: dsaState)
-#else
-                SignatureConfig(ed: edState)
-#endif
+        static let allCases: [SignatureConfig] = State.allCases.flatMap { mlDsaState in
+            State.allCases.flatMap { dsaState in
+                State.allCases.map { edState in
+                    SignatureConfig(ed: edState, dsa: dsaState, mlDsa: mlDsaState)
+                }
             }
+        }
+#else
+        static let allCases: [SignatureConfig] = State.allCases.flatMap { mlDsaState in
+            State.allCases.map { edState in
+                SignatureConfig(ed: edState, mlDsa: mlDsaState)
+            }
+        }
+#endif
+
+        var isValidWithoutMLDSA: Bool {
+#if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
+            return ed == .valid && dsa != .invalidFormat
+#else
+            return ed == .valid
+#endif
         }
 
         var debugDescription: String {
 #if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
-            return "(ed: \(self.ed), dsa: \(self.dsa))"
+            return "(ed: \(self.ed), dsa: \(self.dsa), mlDsa: \(self.mlDsa))"
 #else
-            return "(ed: \(self.ed))"
+            return "(ed: \(self.ed), mlDsa: \(self.mlDsa))"
 #endif
         }
     }
@@ -100,12 +125,45 @@ class SUUpdateValidatorTest: XCTestCase {
         case .valid: edSig = "EIawm2YkDZ2gBfkEMF2+1VuuTeXnCGZOdnMdVgPPvDZioq7bvDayXqKkIIzSjKMmeFdcFJOHdnba5ZV60+gPBw=="
         }
 
+        let mlDsaSig: String?
+        switch config.mlDsa {
+        case .none: mlDsaSig = nil
+        case .invalid: mlDsaSig = Self.invalidMLDSASignature
+        case .invalidFormat: mlDsaSig = "%%" + Self.validMLDSASignature.dropFirst(2)
+        case .valid: mlDsaSig = Self.validMLDSASignature
+        }
+
 #if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
-        return SUSignatures(ed: edSig, mlDsa: nil, sha512Digest: nil, dsa: dsaSig)
+        return SUSignatures(ed: edSig, mlDsa: mlDsaSig, sha512Digest: nil, dsa: dsaSig)
 #else
-        return SUSignatures(ed: edSig, mlDsa: nil, sha512Digest: nil)
+        return SUSignatures(ed: edSig, mlDsa: mlDsaSig, sha512Digest: nil)
 #endif
     }
+    
+    static let mlDsaSeed: [UInt8] = [
+        206, 158, 249, 88, 235, 136, 246, 126,
+        24, 56, 183, 90, 240, 76, 23, 89,
+        85, 190, 139, 16, 87, 237, 57, 32,
+        63, 71, 193, 224, 96, 7, 157, 9
+    ]
+    
+    static func mlDsaSignature(data: Data) -> String {
+        var publicKey = [UInt8](repeating: 0, count: Int(MLDSA87_PUBLICKEYBYTES))
+        var secretKey = [UInt8](repeating: 0, count: Int(MLDSA87_SECRETKEYBYTES))
+        precondition(mldsa_sparkle_keypair_internal(&publicKey, &secretKey, mlDsaSeed) == 0)
+        
+        var signature = [UInt8](repeating: 0, count: Int(MLDSA87_BYTES))
+        precondition(mldsa_sparkle_signature(&signature, Array(data), data.count, nil, 0, secretKey) == 0)
+        return Data(signature).base64EncodedString()
+    }
+    
+    static let validMLDSASignature: String = {
+        let testBundle = Bundle(for: SUUpdateValidatorTest.self)
+        let signedTestFileURL = testBundle.url(forResource: "signed-test-file", withExtension: "txt")!
+        return mlDsaSignature(data: try! Data(contentsOf: signedTestFileURL))
+    }()
+    
+    static let invalidMLDSASignature: String = mlDsaSignature(data: Data("different data".utf8))
 
     var signedTestFilePath: String {
         let testBundle = Bundle(for: SUUpdateValidatorTest.self)
@@ -133,9 +191,9 @@ class SUUpdateValidatorTest: XCTestCase {
             testPrevalidation(bundle: .edOnly, signatures: signatureConfig, expectedResult: signatureConfig.ed == .valid)
 #endif
 #if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
-            testPrevalidation(bundle: .both, signatures: signatureConfig, expectedResult: signatureConfig.ed == .valid && signatureConfig.dsa != .invalidFormat)
+            testPrevalidation(bundle: .dsaAndED, signatures: signatureConfig, expectedResult: signatureConfig.ed == .valid && signatureConfig.dsa != .invalidFormat)
 #else
-            testPrevalidation(bundle: .both, signatures: signatureConfig, expectedResult: signatureConfig.ed == .valid)
+            testPrevalidation(bundle: .dsaAndED, signatures: signatureConfig, expectedResult: signatureConfig.ed == .valid)
 #endif
         }
     }
@@ -173,9 +231,9 @@ class SUUpdateValidatorTest: XCTestCase {
             testPostValidation(bundle: .edOnly, signatures: signatureConfig, expectedResult: signatureConfig.ed == .valid)
 #endif
 #if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
-            testPostValidation(bundle: .both, signatures: signatureConfig, expectedResult: signatureConfig.ed == .valid && signatureConfig.dsa != .invalidFormat)
+            testPostValidation(bundle: .dsaAndED, signatures: signatureConfig, expectedResult: signatureConfig.ed == .valid && signatureConfig.dsa != .invalidFormat)
 #else
-            testPostValidation(bundle: .both, signatures: signatureConfig, expectedResult: signatureConfig.ed == .valid)
+            testPostValidation(bundle: .dsaAndED, signatures: signatureConfig, expectedResult: signatureConfig.ed == .valid)
 #endif
         }
     }
@@ -184,9 +242,9 @@ class SUUpdateValidatorTest: XCTestCase {
         for signatureConfig in SignatureConfig.allCases {
             testPostValidation(bundle: .codeSignedOnly, signatures: signatureConfig, expectedResult: true)
 #if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
-            testPostValidation(bundle: .codeSignedBoth, signatures: signatureConfig, expectedResult: signatureConfig.ed == .valid && signatureConfig.dsa != .invalidFormat)
+            testPostValidation(bundle: .codeSignedDSAAndED, signatures: signatureConfig, expectedResult: signatureConfig.ed == .valid && signatureConfig.dsa != .invalidFormat)
 #else
-            testPostValidation(bundle: .codeSignedBoth, signatures: signatureConfig, expectedResult: signatureConfig.ed == .valid)
+            testPostValidation(bundle: .codeSignedDSAAndED, signatures: signatureConfig, expectedResult: signatureConfig.ed == .valid)
 #endif
 
             testPostValidation(bundle: .codeSignedInvalidOnly, signatures: signatureConfig, expectedResult: false)
@@ -210,9 +268,9 @@ class SUUpdateValidatorTest: XCTestCase {
                 testPostValidation(oldBundle: .edOnly, newBundle: bundleConfig, signatures: signatureConfig, expectedResult: bundleConfig.hasAnyKeys && bundleConfig != .codeSignedInvalid)
             }
 #if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
-            testPostValidation(oldBundle: .both, newBundle: bundleConfig, signatures: SignatureConfig(ed: .valid, dsa: .valid), expectedResult: bundleConfig.hasAnyKeys && bundleConfig != .codeSignedInvalid)
+            testPostValidation(oldBundle: .dsaAndED, newBundle: bundleConfig, signatures: SignatureConfig(ed: .valid, dsa: .valid), expectedResult: bundleConfig.hasAnyKeys && bundleConfig != .codeSignedInvalid)
 #else
-            testPostValidation(oldBundle: .both, newBundle: bundleConfig, signatures: SignatureConfig(ed: .valid), expectedResult: bundleConfig.hasAnyKeys && bundleConfig != .codeSignedInvalid)
+            testPostValidation(oldBundle: .dsaAndED, newBundle: bundleConfig, signatures: SignatureConfig(ed: .valid), expectedResult: bundleConfig.hasAnyKeys && bundleConfig != .codeSignedInvalid)
 #endif
             do {
 #if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
@@ -220,8 +278,65 @@ class SUUpdateValidatorTest: XCTestCase {
 #else
                 let signatureConfig = SignatureConfig(ed: .valid)
 #endif
-                testPostValidation(oldBundle: .codeSignedBoth, newBundle: bundleConfig, signatures: signatureConfig, expectedResult: bundleConfig.hasAnyKeys && bundleConfig.isValidCodeSigned)
+                testPostValidation(oldBundle: .codeSignedDSAAndED, newBundle: bundleConfig, signatures: signatureConfig, expectedResult: bundleConfig.hasAnyKeys && bundleConfig.isValidCodeSigned)
             }
+        }
+    }
+
+    func testPrevalidationWithMLDSA() {
+        for signatureConfig in SignatureConfig.allCases {
+            let signatureIsValid = signatureConfig.isValidWithoutMLDSA && signatureConfig.mlDsa == .valid
+            
+            testPrevalidation(bundle: .edAndMLDSA, signatures: signatureConfig, expectedResult: signatureIsValid)
+            testPrevalidation(bundle: .codeSignedEDAndMLDSA, signatures: signatureConfig, expectedResult: signatureIsValid)
+            
+            testPrevalidation(bundle: .codeSignedEDAndInvalidMLDSA, signatures: signatureConfig, expectedResult: false)
+        }
+    }
+    
+    func testValidationBeforeAndAfterExtraction(oldBundle oldBundleConfig: BundleConfig, newBundle newBundleConfig: BundleConfig, signatures signatureConfig: SignatureConfig, expectedResult: Bool, line: UInt = #line) {
+        let oldBundle = self.bundle(oldBundleConfig)
+        let host = SUHost(bundle: oldBundle)
+        let validator = SUUpdateValidator(downloadPath: self.signedTestFilePath, signatures: self.signatures(signatureConfig), host: host, verifierInformation: nil)
+        
+        let updateDirectory = try! FileManager.default.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true), create: true)
+        
+        defer { try! FileManager.default.removeItem(at: updateDirectory) }
+        let newBundle = self.bundle(newBundleConfig)
+        try! FileManager.default.copyItem(at: newBundle.bundleURL, to: updateDirectory.appendingPathComponent(oldBundle.bundleURL.lastPathComponent))
+        
+        let result = (try? validator.validateHostHasPublicKeys()) != nil &&
+            (try? validator.validateDownloadPathWithFallback(onCodeSigning: false)) != nil &&
+            (try? validator.validate(withUpdateDirectory: updateDirectory.path)) != nil
+        XCTAssertEqual(result, expectedResult, "oldBundle: \(oldBundleConfig), newBundle: \(newBundleConfig), signatures: \(signatureConfig)", line: line)
+    }
+    
+    func testValidationBeforeAndAfterExtractionWithMLDSA() {
+        for signatureConfig in SignatureConfig.allCases {
+            let signatureIsValid = signatureConfig.isValidWithoutMLDSA && signatureConfig.mlDsa == .valid
+            
+            testValidationBeforeAndAfterExtraction(oldBundle: .codeSignedEDAndMLDSA, newBundle: .codeSignedEDAndMLDSA, signatures: signatureConfig, expectedResult: signatureIsValid)
+            testValidationBeforeAndAfterExtraction(oldBundle: .edAndMLDSA, newBundle: .edAndMLDSA, signatures: signatureConfig, expectedResult: signatureIsValid)
+            
+            testValidationBeforeAndAfterExtraction(oldBundle: .edAndMLDSA, newBundle: .codeSignedEDAndMLDSA, signatures: signatureConfig, expectedResult: signatureIsValid)
+            
+            testValidationBeforeAndAfterExtraction(oldBundle: .codeSignedEDAndMLDSA, newBundle: .codeSignedEDAndMLDSANew, signatures: signatureConfig, expectedResult: signatureIsValid)
+            
+            testValidationBeforeAndAfterExtraction(oldBundle: .codeSignedEDAndMLDSA, newBundle: .codeSignedDSAAndED, signatures: signatureConfig, expectedResult: false)
+            testValidationBeforeAndAfterExtraction(oldBundle: .codeSignedEDAndMLDSA, newBundle: .codeSignedEDAndInvalidMLDSA, signatures: signatureConfig, expectedResult: false)
+            
+            testValidationBeforeAndAfterExtraction(oldBundle: .codeSignedEDAndMLDSA, newBundle: .codeSignedOnly, signatures: signatureConfig, expectedResult: false)
+            
+            testValidationBeforeAndAfterExtraction(oldBundle: .codeSignedEDAndMLDSA, newBundle: .edAndMLDSA, signatures: signatureConfig, expectedResult: false)
+        }
+    }
+    
+    func testPostValidationAddingMLDSA() {
+        for signatureConfig in SignatureConfig.allCases {
+            testPostValidation(oldBundle: .edOnly, newBundle: .edAndMLDSA, signatures: signatureConfig, expectedResult: signatureConfig.isValidWithoutMLDSA)
+            testPostValidation(oldBundle: .codeSignedDSAAndED, newBundle: .codeSignedEDAndMLDSA, signatures: signatureConfig, expectedResult: signatureConfig.isValidWithoutMLDSA)
+            
+            testPostValidation(oldBundle: .codeSignedOldED, newBundle: .codeSignedEDAndMLDSA, signatures: signatureConfig, expectedResult: signatureConfig.isValidWithoutMLDSA)
         }
     }
 
@@ -234,24 +349,24 @@ class SUUpdateValidatorTest: XCTestCase {
 #endif
 
             // It's okay to add DSA keys or add code signing.
-            testPostValidation(oldBundle: .codeSignedOnly, newBundle: .codeSignedBoth, signatures: signatureConfig, expectedResult: signatureIsValid)
-            testPostValidation(oldBundle: .both, newBundle: .codeSignedBoth, signatures: signatureConfig, expectedResult: signatureIsValid)
+            testPostValidation(oldBundle: .codeSignedOnly, newBundle: .codeSignedDSAAndED, signatures: signatureConfig, expectedResult: signatureIsValid)
+            testPostValidation(oldBundle: .dsaAndED, newBundle: .codeSignedDSAAndED, signatures: signatureConfig, expectedResult: signatureIsValid)
 
             // If you want to change your code signing, you have to be using both forms of auth.
             testPostValidation(oldBundle: .codeSignedOnly, newBundle: .codeSignedOnlyNew, signatures: signatureConfig, expectedResult: false)
-            testPostValidation(oldBundle: .codeSignedBoth, newBundle: .codeSignedOnlyNew, signatures: signatureConfig, expectedResult: false)
-            testPostValidation(oldBundle: .codeSignedOnly, newBundle: .codeSignedBothNew, signatures: signatureConfig, expectedResult: false)
-            testPostValidation(oldBundle: .codeSignedBoth, newBundle: .codeSignedBothNew, signatures: signatureConfig, expectedResult: signatureIsValid)
+            testPostValidation(oldBundle: .codeSignedDSAAndED, newBundle: .codeSignedOnlyNew, signatures: signatureConfig, expectedResult: false)
+            testPostValidation(oldBundle: .codeSignedOnly, newBundle: .codeSignedDSAAndEDNew, signatures: signatureConfig, expectedResult: false)
+            testPostValidation(oldBundle: .codeSignedDSAAndED, newBundle: .codeSignedDSAAndEDNew, signatures: signatureConfig, expectedResult: signatureIsValid)
 
             // If you want to change your keys, you have to be using both forms of auth.
             testPostValidation(oldBundle: .codeSignedOldED, newBundle: .codeSignedOnly, signatures: signatureConfig, expectedResult: false)
-            testPostValidation(oldBundle: .codeSignedOldED, newBundle: .codeSignedBoth, signatures: signatureConfig, expectedResult: signatureIsValid)
+            testPostValidation(oldBundle: .codeSignedOldED, newBundle: .codeSignedDSAAndED, signatures: signatureConfig, expectedResult: signatureIsValid)
 
             // You can't change two things at once.
-            testPostValidation(oldBundle: .codeSignedOldED, newBundle: .codeSignedBothNew, signatures: signatureConfig, expectedResult: false)
+            testPostValidation(oldBundle: .codeSignedOldED, newBundle: .codeSignedDSAAndEDNew, signatures: signatureConfig, expectedResult: false)
 
             // You can't remove code signing.
-            testPostValidation(oldBundle: .codeSignedBoth, newBundle: .both, signatures: signatureConfig, expectedResult: false)
+            testPostValidation(oldBundle: .codeSignedDSAAndED, newBundle: .dsaAndED, signatures: signatureConfig, expectedResult: false)
         }
     }
 }
