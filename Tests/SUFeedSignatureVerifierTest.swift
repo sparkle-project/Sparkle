@@ -12,6 +12,8 @@ import XCTest
 class SUFeedSignatureVerifierTest: XCTestCase {
     var privateEdKey: Data!
     var publicEdKey: Data!
+    var privateMLDSAKey: [UInt8]!
+    var publicMLDSAKey: [UInt8]!
     
     override func setUp() {
         super.setUp()
@@ -39,93 +41,144 @@ class SUFeedSignatureVerifierTest: XCTestCase {
         ]
 
         publicEdKey = Data(publicKeyBytes)
+        
+        let mlDsaSeed: [UInt8] = [
+            206, 158, 249, 88, 235, 136, 246, 126,
+            24, 56, 183, 90, 240, 76, 23, 89,
+            85, 190, 139, 16, 87, 237, 57, 32,
+            63, 71, 193, 224, 96, 7, 157, 9
+        ]
+        
+        privateMLDSAKey = [UInt8](repeating: 0, count: Int(MLDSA87_SECRETKEYBYTES))
+        publicMLDSAKey = [UInt8](repeating: 0, count: Int(MLDSA87_PUBLICKEYBYTES))
+        XCTAssertEqual(mldsa_sparkle_keypair_internal(&publicMLDSAKey, &privateMLDSAKey, mlDsaSeed), 0)
     }
     
-    func testSigningAndValidatingAppcast() {
-        let appcastURL = Bundle(for: SUFeedSignatureVerifierTest.self).url(forResource: "testappcast", withExtension: "xml")!
+    private func loadTestAppcastData() throws -> Data {
+        let appcastURL = try XCTUnwrap(Bundle(for: SUFeedSignatureVerifierTest.self).url(forResource: "testappcast", withExtension: "xml"))
+        return try Data(contentsOf: appcastURL)
+    }
+    
+    private func mlDsaSignature(data: Data) -> String {
+        var signature = [UInt8](repeating: 0, count: Int(MLDSA87_BYTES))
+        XCTAssertEqual(mldsa_sparkle_signature(&signature, Array(data), data.count, nil, 0, privateMLDSAKey), 0)
+        return Data(signature).base64EncodedString()
+    }
+    
+    private func extractSignedAppcast(_ signedAppcastData: Data) -> (contentData: Data, edSignature: String?, mlDsaSignature: String?, contentLength: UInt64) {
+        var edSignature: NSString?
+        var mlDsaSignature: NSString?
+        var contentLength: UInt64 = 0
+        let contentData = SPUExtractAppcastContent(signedAppcastData, &edSignature, &mlDsaSignature, &contentLength)
+        return (contentData, edSignature as String?, mlDsaSignature as String?, contentLength)
+    }
+    
+    private func verifyAppcast(contentData: Data, edSignature: String?, mlDsaSignature: String?, usingMLDSAPublicKey: Bool) throws {
+        let publicKeys = SUPublicKeys(ed: publicEdKey.base64EncodedString(), mlDsa: usingMLDSAPublicKey ? Data(publicMLDSAKey).base64EncodedString() : nil, dsa: nil)
+        let signatures = SUSignatures(ed: edSignature, mlDsa: mlDsaSignature, sha512Digest: nil, dsa: nil)
         
-        let initialAppcastData = try! Data(contentsOf: appcastURL)
+        let verifierInformation = SPUVerifierInformation(expectedVersion: nil, expectedContentLength: UInt64(contentData.count))
+        verifierInformation.actualContentLength = UInt64(contentData.count)
         
-        let publicKeys = SUPublicKeys(ed: publicEdKey.base64EncodedString(), mlDsa: nil, dsa: nil)
-        let signatureVerifier = SUSignatureVerifier(publicKeys: publicKeys)
+        try SUSignatureVerifier(publicKeys: publicKeys).verifyData(contentData, signatures: signatures, fileKind: .appcast, verifierInformation: verifierInformation)
+    }
+    
+    private func signTestAppcastWithEdDSAAndMLDSA() throws -> (contentData: Data, edSignature: String, mlDsaSignature: String) {
+        let appcastData = try loadTestAppcastData()
+        let signedAppcastData = try signAppcast(data: appcastData, publicEdKey: publicEdKey, privateEdKey: privateEdKey, mlDsaSigner: { self.mlDsaSignature(data: $0) })
         
-        // The content should be the same as the initial appcast data which isn't signed yet
-        do {
-            var outEdSignatureBase64: NSString?
-            var outContentLength: UInt64 = 0
-            let appcastContentData = SPUExtractAppcastContent(initialAppcastData, &outEdSignatureBase64, nil, &outContentLength)
-            
-            XCTAssertNil(outEdSignatureBase64)
-            XCTAssertEqual(outContentLength, 0)
-            XCTAssertEqual(initialAppcastData, appcastContentData)
-            
-            // Trying to verify this file should fail when no signature is present
-            let signatures = SUSignatures(ed: outEdSignatureBase64 as? String, mlDsa: nil, sha512Digest: nil, dsa: nil)
-            
-            let verifierInformation = SPUVerifierInformation(expectedVersion: nil, expectedContentLength: outContentLength)
-            verifierInformation.actualContentLength = UInt64(appcastContentData.count)
-            
-            do {
-                try signatureVerifier.verifyData(appcastContentData, signatures: signatures, fileKind: .appcast, verifierInformation: verifierInformation)
-                XCTFail("Verification should have failed on unsigned file")
-            } catch {
-                XCTAssertNotNil(error)
-            }
-        }
+        _ = try XMLDocument(data: signedAppcastData, options: XMLNode.Options())
         
-        // Add sign warning to appcast
-        let appcastDataWithSigningWarning = addSignWarningToAppcast(data: initialAppcastData)
-        XCTAssertGreaterThan(appcastDataWithSigningWarning.count, initialAppcastData.count)
+        let extracted = extractSignedAppcast(signedAppcastData)
+        XCTAssertEqual(extracted.contentData, appcastData)
+        XCTAssertEqual(extracted.contentLength, UInt64(appcastData.count))
         
-        // Adding a signing warning to appcast shouldn't change anything
-        do {
-            let appcastDataWithSigningWarningAgain = addSignWarningToAppcast(data: appcastDataWithSigningWarning)
-            XCTAssertEqual(appcastDataWithSigningWarningAgain, appcastDataWithSigningWarning)
-        }
+        return (extracted.contentData, try XCTUnwrap(extracted.edSignature), try XCTUnwrap(extracted.mlDsaSignature))
+    }
+    
+    func testValidatingUnsignedAppcast() throws {
+        let appcastData = try loadTestAppcastData()
         
-        let signedAppcastData = try! signAppcast(data: appcastDataWithSigningWarning, publicEdKey: publicEdKey, privateEdKey: privateEdKey)
+        let extracted = extractSignedAppcast(appcastData)
+        XCTAssertNil(extracted.edSignature)
+        XCTAssertNil(extracted.mlDsaSignature)
+        XCTAssertEqual(extracted.contentLength, 0)
+        XCTAssertEqual(extracted.contentData, appcastData)
+        
+        XCTAssertThrowsError(try verifyAppcast(contentData: extracted.contentData, edSignature: nil, mlDsaSignature: nil, usingMLDSAPublicKey: false))
+        XCTAssertThrowsError(try verifyAppcast(contentData: extracted.contentData, edSignature: nil, mlDsaSignature: nil, usingMLDSAPublicKey: true))
+    }
+    
+    func testAddingSignWarningToAppcast() throws {
+        let appcastData = try loadTestAppcastData()
+        
+        let appcastDataWithSigningWarning = addSignWarningToAppcast(data: appcastData)
+        XCTAssertGreaterThan(appcastDataWithSigningWarning.count, appcastData.count)
+        _ = try XMLDocument(data: appcastDataWithSigningWarning, options: XMLNode.Options())
+        
+        // Adding a signing warning again shouldn't change anything
+        XCTAssertEqual(addSignWarningToAppcast(data: appcastDataWithSigningWarning), appcastDataWithSigningWarning)
+    }
+    
+    func testSigningAndValidatingAppcastWithEdDSA() throws {
+        let appcastData = addSignWarningToAppcast(data: try loadTestAppcastData())
+        let signedAppcastData = try signAppcast(data: appcastData, publicEdKey: publicEdKey, privateEdKey: privateEdKey, mlDsaSigner: nil)
         
         // XML data should be valid after signing
-        _ = try! XMLDocument(data: signedAppcastData, options: XMLNode.Options())
+        _ = try XMLDocument(data: signedAppcastData, options: XMLNode.Options())
         
-        do {
-            // Content of signed data should be same as content before it
-            
-            var outEdSignatureBase64: NSString?
-            var outContentLength: UInt64 = 0
-            let contentSignedAppcastData = SPUExtractAppcastContent(signedAppcastData, &outEdSignatureBase64, nil, &outContentLength)
-            
-            XCTAssertNotNil(outEdSignatureBase64)
-            XCTAssertEqual(outContentLength, UInt64(appcastDataWithSigningWarning.count))
-            XCTAssertEqual(contentSignedAppcastData, appcastDataWithSigningWarning)
-            
-            // Verify the signature is correct
-            
-            let signatures = SUSignatures(ed: outEdSignatureBase64! as String, mlDsa: nil, sha512Digest: nil, dsa: nil)
-            let verifierInformation = SPUVerifierInformation(expectedVersion: nil, expectedContentLength: UInt64(appcastDataWithSigningWarning.count))
-            verifierInformation.actualContentLength = UInt64(contentSignedAppcastData.count)
-            
-            try! signatureVerifier.verifyData(contentSignedAppcastData, signatures: signatures, fileKind: .appcast, verifierInformation: verifierInformation)
-            
-            // Insert a byte somewhere in the middle and ensure signing validation fails
-            var modifiedInvalidSignedAppcastData = signedAppcastData
-            modifiedInvalidSignedAppcastData.insert(62, at: signedAppcastData.count / 2)
-            
-            do {
-                try signatureVerifier.verifyData(modifiedInvalidSignedAppcastData, signatures: signatures, fileKind: .appcast, verifierInformation: nil)
-                XCTFail("Signature verification of modified appcast should have failed")
-            } catch {
-                XCTAssertNotNil(error)
-            }
-            
-            // Re-signing should fix the signature however
-            let modifiedSignedAppcastData = try! signAppcast(data: modifiedInvalidSignedAppcastData, publicEdKey: publicEdKey, privateEdKey: privateEdKey)
-            
-            let modifiedSignedAppcastDataContent = SPUExtractAppcastContent(modifiedSignedAppcastData, &outEdSignatureBase64, nil, &outContentLength)
-            
-            let signaturesAfterModification = SUSignatures(ed: outEdSignatureBase64! as String, mlDsa: nil, sha512Digest: nil, dsa: nil)
-            try! signatureVerifier.verifyData(modifiedSignedAppcastDataContent, signatures: signaturesAfterModification, fileKind: .appcast, verifierInformation: nil)
-        }
+        // Content of signed data should be same as content before it
+        let extracted = extractSignedAppcast(signedAppcastData)
+        XCTAssertNotNil(extracted.edSignature)
+        XCTAssertNil(extracted.mlDsaSignature)
+        XCTAssertEqual(extracted.contentLength, UInt64(appcastData.count))
+        XCTAssertEqual(extracted.contentData, appcastData)
+        
+        XCTAssertNoThrow(try verifyAppcast(contentData: extracted.contentData, edSignature: extracted.edSignature, mlDsaSignature: nil, usingMLDSAPublicKey: false))
+    }
+    
+    func testValidatingModifiedAppcastWithEdDSA() throws {
+        let appcastData = try loadTestAppcastData()
+        var signedAppcastData = try signAppcast(data: appcastData, publicEdKey: publicEdKey, privateEdKey: privateEdKey, mlDsaSigner: nil)
+        
+        // Insert a byte somewhere in the middle of the content and ensure signing validation fails
+        signedAppcastData.insert(62, at: appcastData.count / 2)
+        
+        let modified = extractSignedAppcast(signedAppcastData)
+        XCTAssertNotNil(modified.edSignature)
+        XCTAssertEqual(modified.contentData.count, appcastData.count + 1)
+        XCTAssertThrowsError(try verifyAppcast(contentData: modified.contentData, edSignature: modified.edSignature, mlDsaSignature: nil, usingMLDSAPublicKey: false))
+        
+        // Re-signing should fix the signature however
+        let resigned = extractSignedAppcast(try signAppcast(data: modified.contentData, publicEdKey: publicEdKey, privateEdKey: privateEdKey, mlDsaSigner: nil))
+        XCTAssertEqual(resigned.contentData, modified.contentData)
+        XCTAssertNoThrow(try verifyAppcast(contentData: resigned.contentData, edSignature: resigned.edSignature, mlDsaSignature: nil, usingMLDSAPublicKey: false))
+    }
+    
+    func testValidatingEdDSAAndMLDSASignaturesWithEdDSAPublicKey() throws {
+        let signed = try signTestAppcastWithEdDSAAndMLDSA()
+        XCTAssertNoThrow(try verifyAppcast(contentData: signed.contentData, edSignature: signed.edSignature, mlDsaSignature: signed.mlDsaSignature, usingMLDSAPublicKey: false))
+    }
+    
+    func testValidatingEdDSAAndMLDSASignaturesWithEdDSAAndMLDSAPublicKeys() throws {
+        let signed = try signTestAppcastWithEdDSAAndMLDSA()
+        XCTAssertNoThrow(try verifyAppcast(contentData: signed.contentData, edSignature: signed.edSignature, mlDsaSignature: signed.mlDsaSignature, usingMLDSAPublicKey: true))
+    }
+    
+    func testValidatingOnlyMLDSASignatureWithEdDSAAndMLDSAPublicKeys() throws {
+        let signed = try signTestAppcastWithEdDSAAndMLDSA()
+        XCTAssertThrowsError(try verifyAppcast(contentData: signed.contentData, edSignature: nil, mlDsaSignature: signed.mlDsaSignature, usingMLDSAPublicKey: true))
+    }
+    
+    func testValidatingOnlyEdDSASignatureWithEdDSAAndMLDSAPublicKeys() throws {
+        let signed = try signTestAppcastWithEdDSAAndMLDSA()
+        XCTAssertThrowsError(try verifyAppcast(contentData: signed.contentData, edSignature: signed.edSignature, mlDsaSignature: nil, usingMLDSAPublicKey: true))
+    }
+    
+    func testValidatingMismatchedMLDSASignatureWithEdDSAAndMLDSAPublicKeys() throws {
+        let signed = try signTestAppcastWithEdDSAAndMLDSA()
+        let mismatchedMLDSASignature = mlDsaSignature(data: Data("different data".utf8))
+        XCTAssertThrowsError(try verifyAppcast(contentData: signed.contentData, edSignature: signed.edSignature, mlDsaSignature: mismatchedMLDSASignature, usingMLDSAPublicKey: true))
     }
     
     func testAddingSignWarningToHTMLReleaseNotes() {
