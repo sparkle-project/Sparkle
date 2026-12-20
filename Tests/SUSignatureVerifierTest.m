@@ -10,6 +10,8 @@
 #import <XCTest/XCTest.h>
 #import "SUSignatureVerifier.h"
 #import "SUSignatures.h"
+#import "mldsa_native.h"
+#include <CommonCrypto/CommonDigest.h>
 
 @interface SUSignatureVerifierTest : XCTestCase
 @end
@@ -19,6 +21,50 @@
     NSString *_testFile;
     NSString *_pubDSAKeyFile;
     NSString *_pubEdKey;
+    NSString *_pubMLDSAKey;
+    NSString *_edSig;
+    NSString *_wrongEdSig;
+    NSString *_mlDsaSig;
+    NSString *_mlDsaSigOfOtherData;
+    NSString *_mlDsaSigFromOtherKey;
+    NSString *_sha512Digest;
+    NSString *_sha512DigestOfOtherData;
+}
+
+static const uint8_t SUTestMLDSASeed[MLDSA_SEEDBYTES] = {206, 158, 249, 88, 235, 136, 246, 126, 24, 56, 183, 90, 240, 76, 23, 89, 85, 190, 139, 16, 87, 237, 57, 32, 63, 71, 193, 224, 96, 7, 157, 9};
+
+static const uint8_t SUTestOtherMLDSASeed[MLDSA_SEEDBYTES] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32};
+
+static NSString *createMLDSAPublicKey(const uint8_t *seed)
+{
+    uint8_t publicKey[MLDSA87_PUBLICKEYBYTES];
+    uint8_t secretKey[MLDSA87_SECRETKEYBYTES];
+    if (mldsa_sparkle_keypair_internal(publicKey, secretKey, seed) != 0) {
+        return nil;
+    }
+    return [[NSData dataWithBytes:publicKey length:sizeof(publicKey)] base64EncodedStringWithOptions:(NSDataBase64EncodingOptions)0];
+}
+
+static NSString *createMLDSASignature(NSData *data, const uint8_t *seed)
+{
+    uint8_t publicKey[MLDSA87_PUBLICKEYBYTES];
+    uint8_t secretKey[MLDSA87_SECRETKEYBYTES];
+    if (mldsa_sparkle_keypair_internal(publicKey, secretKey, seed) != 0) {
+        return nil;
+    }
+    
+    uint8_t signature[MLDSA87_BYTES];
+    if (mldsa_sparkle_signature(signature, (const uint8_t *)data.bytes, data.length, NULL, 0, secretKey) != 0) {
+        return nil;
+    }
+    return [[NSData dataWithBytes:signature length:sizeof(signature)] base64EncodedStringWithOptions:(NSDataBase64EncodingOptions)0];
+}
+
+static NSString *createSHA512Digest(NSData *data)
+{
+    unsigned char digest[CC_SHA512_DIGEST_LENGTH];
+    CC_SHA512(data.bytes, (CC_LONG)data.length, digest);
+    return [[NSData dataWithBytes:digest length:sizeof(digest)] base64EncodedStringWithOptions:(NSDataBase64EncodingOptions)0];
 }
 
 - (void)setUp
@@ -28,6 +74,23 @@
     _testFile = [[NSBundle bundleForClass:[self class]] pathForResource:@"signed-test-file" ofType:@"txt"];
     _pubDSAKeyFile = [[NSBundle bundleForClass:[self class]] pathForResource:@"test-pubkey" ofType:@"pem"];
     _pubEdKey = @"rhHib+w769W2/6/t+oM1ZxgjBB93BfBKMLO0Qo1etQs=";
+    _edSig = @"EIawm2YkDZ2gBfkEMF2+1VuuTeXnCGZOdnMdVgPPvDZioq7bvDayXqKkIIzSjKMmeFdcFJOHdnba5ZV60+gPBw==";
+    _wrongEdSig = @"wTcpXCgWoa4NrJpsfzS61FXJIbv963//12U2ef9xstzVOLPHYK2N4/ojgpDV5N1/NGG1uWMBgK+kEWp0Z5zMDQ==";
+    
+    NSData *testFileData = [NSData dataWithContentsOfFile:_testFile];
+    NSData *otherData = [@"different data" dataUsingEncoding:NSUTF8StringEncoding];
+    
+    _pubMLDSAKey = createMLDSAPublicKey(SUTestMLDSASeed);
+    _mlDsaSig = createMLDSASignature(testFileData, SUTestMLDSASeed);
+    _mlDsaSigOfOtherData = createMLDSASignature(otherData, SUTestMLDSASeed);
+    _mlDsaSigFromOtherKey = createMLDSASignature(testFileData, SUTestOtherMLDSASeed);
+    _sha512Digest = createSHA512Digest(testFileData);
+    _sha512DigestOfOtherData = createSHA512Digest(otherData);
+    
+    XCTAssertNotNil(_pubMLDSAKey);
+    XCTAssertNotNil(_mlDsaSig);
+    XCTAssertNotNil(_mlDsaSigOfOtherData);
+    XCTAssertNotNil(_mlDsaSigFromOtherKey);
 }
 
 - (void)testVerifyFileAtPathUsingDSA
@@ -94,31 +157,29 @@
 
 - (void)testVerifyFileAtPathUsingED25519
 {
-    NSString *validSig = @"EIawm2YkDZ2gBfkEMF2+1VuuTeXnCGZOdnMdVgPPvDZioq7bvDayXqKkIIzSjKMmeFdcFJOHdnba5ZV60+gPBw==";
-
     NSError *error = nil;
     
     XCTAssertTrue([self checkFile:_testFile
                         withEdKey:_pubEdKey
-                        signature:validSig
+                        signature:_edSig
                             error:&error],
                   @"Expected valid signature: %@", error);
 
     XCTAssertFalse([self checkFile:_testFile
                          withEdKey:@"lol"
-                         signature:validSig
+                         signature:_edSig
                              error:&error],
                    @"Invalid pubkey: %@", error);
 
     XCTAssertFalse([self checkFile:_pubDSAKeyFile
                          withEdKey:_pubEdKey
-                         signature:validSig
+                         signature:_edSig
                              error:&error],
                    @"Wrong file checked: %@", error);
 
     XCTAssertFalse([self checkFile:_testFile
                          withEdKey:_pubEdKey
-                         signature:@"wTcpXCgWoa4NrJpsfzS61FXJIbv963//12U2ef9xstzVOLPHYK2N4/ojgpDV5N1/NGG1uWMBgK+kEWp0Z5zMDQ=="
+                         signature:_wrongEdSig
                              error:&error],
                    @"Expected wrong signature: %@", error);
 
@@ -193,22 +254,20 @@ static SUSignatures *createSignatures(NSString *edString, NSString *dsaString)
 
     NSString *dsaSig = @"MCwCFCIHCIYYkfZavNzTitTW5tlRp/k5AhQ40poFytqcVhIYdCxQznaXeJPJDQ==";
     NSString *wrongDSASig = @"MCwCFCIHCiYYkfZavNzTitTW5tlRp/k5AhQ40poFytqcVhIYdCxQznaXeJPJDQ==";
-    NSString *edSig = @"EIawm2YkDZ2gBfkEMF2+1VuuTeXnCGZOdnMdVgPPvDZioq7bvDayXqKkIIzSjKMmeFdcFJOHdnba5ZV60+gPBw==";
-    NSString *wrongEdSig = @"wTcpXCgWoa4NrJpsfzS61FXJIbv963//12U2ef9xstzVOLPHYK2N4/ojgpDV5N1/NGG1uWMBgK+kEWp0Z5zMDQ==";
 
     XCTAssertFalse([v verifyFileAtPath:_testFile
                             signatures:createSignatures(nil, dsaSig) verifierInformation:nil error:&error],
                   @"EdDSA signature must be present if app has EdDSA key: %@", error);
     
     XCTAssertTrue([v verifyFileAtPath:_testFile
-                           signatures:createSignatures(edSig, nil) verifierInformation:nil error:&error],
+                           signatures:createSignatures(_edSig, nil) verifierInformation:nil error:&error],
                    @"Allow just an EdDSA signature if that's all that's available: %@", error);
 
     XCTAssertFalse([v verifyFileAtPath:_testFile
-                            signatures:createSignatures(wrongEdSig, dsaSig) verifierInformation:nil error:&error],
+                            signatures:createSignatures(_wrongEdSig, dsaSig) verifierInformation:nil error:&error],
                    @"Fail on a bad Ed25519 signature regardless: %@", error);
     XCTAssertTrue([v verifyFileAtPath:_testFile
-                           signatures:createSignatures(edSig, wrongDSASig) verifierInformation:nil error:&error],
+                           signatures:createSignatures(_edSig, wrongDSASig) verifierInformation:nil error:&error],
                    @"Allow bad DSA signature if EdDSA signature is good: %@", error);
 
     XCTAssertFalse([v verifyFileAtPath:_testFile
@@ -217,16 +276,16 @@ static SUSignatures *createSignatures(NSString *edString, NSString *dsaString)
     
 #if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
     XCTAssertFalse([v verifyFileAtPath:_testFile
-                            signatures:createSignatures(edSig, @"lol") verifierInformation:nil error:&error],
+                            signatures:createSignatures(_edSig, @"lol") verifierInformation:nil error:&error],
                    @"Fail if invalid DSA signature is used even if EdDSA signature is good: %@", error);
 #else
     XCTAssertTrue([v verifyFileAtPath:_testFile
-                           signatures:createSignatures(edSig, @"lol") error:&error],
+                           signatures:createSignatures(_edSig, @"lol") verifierInformation:nil error:&error],
                    @"Allow invalid DSA signature if EdDSA signature is good: %@", error);
 #endif
 
     XCTAssertTrue([v verifyFileAtPath:_testFile
-                           signatures:createSignatures(edSig, dsaSig) verifierInformation:nil error:&error],
+                           signatures:createSignatures(_edSig, dsaSig) verifierInformation:nil error:&error],
                   @"Pass if both are valid: %@", error);
 }
 
@@ -235,7 +294,6 @@ static SUSignatures *createSignatures(NSString *edString, NSString *dsaString)
     NSError *error = nil;
     
     NSString *dsaSig = @"MCwCFCIHCIYYkfZavNzTitTW5tlRp/k5AhQ40poFytqcVhIYdCxQznaXeJPJDQ==";
-    NSString *edSig = @"EIawm2YkDZ2gBfkEMF2+1VuuTeXnCGZOdnMdVgPPvDZioq7bvDayXqKkIIzSjKMmeFdcFJOHdnba5ZV60+gPBw==";
     
     NSString *dsaKey = [NSString stringWithContentsOfFile:_pubDSAKeyFile encoding:NSASCIIStringEncoding error:nil];
     XCTAssertNotNil(dsaKey, @"Public key must be readable");
@@ -244,7 +302,7 @@ static SUSignatures *createSignatures(NSString *edString, NSString *dsaString)
     SUSignatureVerifier *dsaOnlyVerifier = [[SUSignatureVerifier alloc] initWithPublicKeys:dsaOnlyKeys];
 
     XCTAssertFalse([dsaOnlyVerifier verifyFileAtPath:_testFile
-                                          signatures:createSignatures(edSig, nil) verifierInformation:nil error:&error],
+                                          signatures:createSignatures(_edSig, nil) verifierInformation:nil error:&error],
                    @"DSA cannot verify an Ed signature: %@", error);
     
     SUPublicKeys *edOnlyKeys = [[SUPublicKeys alloc] initWithEd:_pubEdKey
@@ -283,6 +341,177 @@ static SUSignatures *createSignatures(NSString *edString, NSString *dsaString)
 #else
     XCTAssertFalse([SUSignatureVerifier validatePath:_testFile withSignatures:sig withPublicKeys:pubkeys verifierInformation:nil error:&error], @"Expected verification to fail due to disabling DSA: %@", error);
 #endif
+}
+
+static SUSignatures *createHybridSignatures(NSString *edString, NSString *mlDsaString, NSString *sha512DigestString)
+{
+    return [[SUSignatures alloc] initWithEd:edString
+                                      mlDsa:mlDsaString
+                               sha512Digest:sha512DigestString
+#if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
+                                        dsa:nil
+#endif
+    ];
+}
+
+- (void)testVerifyFileWithEdDSAAndMLDSAKeys
+{
+    SUPublicKeys *pubKeys = [[SUPublicKeys alloc] initWithEd:_pubEdKey mlDsa:_pubMLDSAKey dsa:nil];
+    XCTAssertEqual(pubKeys.mlDsaPubKeyStatus, SUSigningInputStatusPresent);
+    
+    SUSignatureVerifier *v = [[SUSignatureVerifier alloc] initWithPublicKeys:pubKeys];
+    NSError *error = nil;
+    
+    XCTAssertTrue([v verifyFileAtPath:_testFile signatures:createHybridSignatures(_edSig, _mlDsaSig, nil) verifierInformation:nil error:&error],
+                  @"Pass if both EdDSA and ML-DSA signatures are valid: %@", error);
+    
+    XCTAssertFalse([v verifyFileAtPath:_testFile signatures:createHybridSignatures(_edSig, nil, nil) verifierInformation:nil error:&error],
+                   @"ML-DSA signature must be present if app has ML-DSA key: %@", error);
+    
+    XCTAssertFalse([v verifyFileAtPath:_testFile signatures:createHybridSignatures(nil, _mlDsaSig, nil) verifierInformation:nil error:&error],
+                   @"EdDSA signature must be present if app has EdDSA key: %@", error);
+    
+    XCTAssertFalse([v verifyFileAtPath:_testFile signatures:createHybridSignatures(_edSig, _mlDsaSigOfOtherData, nil) verifierInformation:nil error:&error],
+                   @"Fail if ML-DSA signature is for different data: %@", error);
+    
+    XCTAssertFalse([v verifyFileAtPath:_testFile signatures:createHybridSignatures(_edSig, _mlDsaSigFromOtherKey, nil) verifierInformation:nil error:&error],
+                   @"Fail if ML-DSA signature is from a different key: %@", error);
+    
+    XCTAssertFalse([v verifyFileAtPath:_testFile signatures:createHybridSignatures(_edSig, @"lol", nil) verifierInformation:nil error:&error],
+                   @"Fail if ML-DSA signature is invalid: %@", error);
+    
+    XCTAssertFalse([v verifyFileAtPath:_testFile signatures:createHybridSignatures(_edSig, [_mlDsaSig substringFromIndex:4], nil) verifierInformation:nil error:&error],
+                   @"Fail if ML-DSA signature has the wrong length: %@", error);
+    
+    XCTAssertFalse([v verifyFileAtPath:_testFile signatures:createHybridSignatures(_wrongEdSig, _mlDsaSig, nil) verifierInformation:nil error:&error],
+                   @"Fail on a bad EdDSA signature even if ML-DSA signature is good: %@", error);
+    
+    XCTAssertFalse([v verifyFileAtPath:_pubDSAKeyFile signatures:createHybridSignatures(_edSig, _mlDsaSig, nil) verifierInformation:nil error:&error],
+                   @"Wrong file checked: %@", error);
+}
+
+- (void)testVerifyFileWithEdDSAKeyIgnoresMLDSASignature
+{
+    SUPublicKeys *pubKeys = [[SUPublicKeys alloc] initWithEd:_pubEdKey mlDsa:nil dsa:nil];
+    SUSignatureVerifier *v = [[SUSignatureVerifier alloc] initWithPublicKeys:pubKeys];
+    NSError *error = nil;
+    
+    XCTAssertTrue([v verifyFileAtPath:_testFile signatures:createHybridSignatures(_edSig, _mlDsaSig, nil) verifierInformation:nil error:&error],
+                  @"Pass with valid EdDSA and ML-DSA signatures: %@", error);
+    
+    XCTAssertTrue([v verifyFileAtPath:_testFile signatures:createHybridSignatures(_edSig, _mlDsaSigOfOtherData, nil) verifierInformation:nil error:&error],
+                  @"ML-DSA signature isn't checked if app has no ML-DSA key: %@", error);
+    
+    XCTAssertTrue([v verifyFileAtPath:_testFile signatures:createHybridSignatures(_edSig, @"lol", nil) verifierInformation:nil error:&error],
+                  @"Invalid ML-DSA signature isn't checked if app has no ML-DSA key: %@", error);
+    
+    XCTAssertFalse([v verifyFileAtPath:_testFile signatures:createHybridSignatures(nil, _mlDsaSig, nil) verifierInformation:nil error:&error],
+                   @"ML-DSA signature can't replace EdDSA signature: %@", error);
+}
+
+- (void)testVerifyFileWithInvalidMLDSAKey
+{
+    NSError *error = nil;
+    
+    SUPublicKeys *malformedKeys = [[SUPublicKeys alloc] initWithEd:_pubEdKey mlDsa:@"lol" dsa:nil];
+    XCTAssertEqual(malformedKeys.mlDsaPubKeyStatus, SUSigningInputStatusInvalid);
+    
+    SUSignatureVerifier *malformedKeyVerifier = [[SUSignatureVerifier alloc] initWithPublicKeys:malformedKeys];
+    XCTAssertFalse([malformedKeyVerifier verifyFileAtPath:_testFile signatures:createHybridSignatures(_edSig, _mlDsaSig, nil) verifierInformation:nil error:&error],
+                   @"Fail if ML-DSA key is invalid: %@", error);
+    
+    SUPublicKeys *wrongLengthKeys = [[SUPublicKeys alloc] initWithEd:_pubEdKey mlDsa:[_pubMLDSAKey substringFromIndex:4] dsa:nil];
+    XCTAssertEqual(wrongLengthKeys.mlDsaPubKeyStatus, SUSigningInputStatusInvalid);
+    
+    SUSignatureVerifier *wrongLengthKeyVerifier = [[SUSignatureVerifier alloc] initWithPublicKeys:wrongLengthKeys];
+    XCTAssertFalse([wrongLengthKeyVerifier verifyFileAtPath:_testFile signatures:createHybridSignatures(_edSig, _mlDsaSig, nil) verifierInformation:nil error:&error],
+                   @"Fail if ML-DSA key has the wrong length: %@", error);
+    
+    NSString *dsaKey = [NSString stringWithContentsOfFile:_pubDSAKeyFile encoding:NSASCIIStringEncoding error:nil];
+    XCTAssertNotNil(dsaKey, @"Public key must be readable");
+    
+    SUPublicKeys *missingEdKeys = [[SUPublicKeys alloc] initWithEd:nil mlDsa:_pubMLDSAKey dsa:dsaKey];
+    XCTAssertEqual(missingEdKeys.mlDsaPubKeyStatus, SUSigningInputStatusInvalid);
+    
+    SUSignatureVerifier *missingEdKeyVerifier = [[SUSignatureVerifier alloc] initWithPublicKeys:missingEdKeys];
+    
+    SUSignatures *signatures = [[SUSignatures alloc] initWithEd:nil
+                                                          mlDsa:_mlDsaSig
+                                                   sha512Digest:nil
+#if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
+                                                            dsa:@"MCwCFCIHCIYYkfZavNzTitTW5tlRp/k5AhQ40poFytqcVhIYdCxQznaXeJPJDQ=="
+#endif
+    ];
+    
+    XCTAssertFalse([missingEdKeyVerifier verifyFileAtPath:_testFile signatures:signatures verifierInformation:nil error:&error],
+                   @"Fail if ML-DSA key is provided without EdDSA key, even with a valid DSA signature: %@", error);
+}
+
+- (void)testVerifyFileWithSHA512Digest
+{
+    NSError *error = nil;
+    
+    SUPublicKeys *edOnlyKeys = [[SUPublicKeys alloc] initWithEd:_pubEdKey mlDsa:nil dsa:nil];
+    SUSignatureVerifier *edOnlyVerifier = [[SUSignatureVerifier alloc] initWithPublicKeys:edOnlyKeys];
+    
+    XCTAssertTrue([edOnlyVerifier verifyFileAtPath:_testFile signatures:createHybridSignatures(_edSig, nil, _sha512Digest) verifierInformation:nil error:&error],
+                  @"Pass with valid EdDSA signature and digest: %@", error);
+    
+    XCTAssertFalse([edOnlyVerifier verifyFileAtPath:_testFile signatures:createHybridSignatures(_edSig, nil, _sha512DigestOfOtherData) verifierInformation:nil error:&error],
+                   @"Fail if digest doesn't match even if EdDSA signature is good: %@", error);
+    
+    XCTAssertFalse([edOnlyVerifier verifyFileAtPath:_testFile signatures:createHybridSignatures(_edSig, nil, @"lol") verifierInformation:nil error:&error],
+                   @"Fail if digest is invalid: %@", error);
+    
+    XCTAssertFalse([edOnlyVerifier verifyFileAtPath:_testFile signatures:createHybridSignatures(nil, nil, _sha512Digest) verifierInformation:nil error:&error],
+                   @"Digest can't replace EdDSA signature for updates: %@", error);
+    
+    SUPublicKeys *hybridKeys = [[SUPublicKeys alloc] initWithEd:_pubEdKey mlDsa:_pubMLDSAKey dsa:nil];
+    SUSignatureVerifier *hybridVerifier = [[SUSignatureVerifier alloc] initWithPublicKeys:hybridKeys];
+    
+    XCTAssertTrue([hybridVerifier verifyFileAtPath:_testFile signatures:createHybridSignatures(_edSig, _mlDsaSig, _sha512Digest) verifierInformation:nil error:&error],
+                  @"Pass with valid EdDSA and ML-DSA signatures and digest: %@", error);
+    
+    XCTAssertFalse([hybridVerifier verifyFileAtPath:_testFile signatures:createHybridSignatures(_edSig, _mlDsaSig, _sha512DigestOfOtherData) verifierInformation:nil error:&error],
+                   @"Fail if digest doesn't match even if signatures are good: %@", error);
+    
+    XCTAssertFalse([hybridVerifier verifyFileAtPath:_testFile signatures:createHybridSignatures(_edSig, nil, _sha512Digest) verifierInformation:nil error:&error],
+                   @"Digest can't replace ML-DSA signature for updates: %@", error);
+}
+
+- (void)testVerifyReleaseNotes
+{
+    NSData *testFileData = [NSData dataWithContentsOfFile:_testFile];
+    XCTAssertNotNil(testFileData);
+    
+    NSError *error = nil;
+    
+    SUPublicKeys *hybridKeys = [[SUPublicKeys alloc] initWithEd:_pubEdKey mlDsa:_pubMLDSAKey dsa:nil];
+    SUSignatureVerifier *hybridVerifier = [[SUSignatureVerifier alloc] initWithPublicKeys:hybridKeys];
+    
+    XCTAssertTrue([hybridVerifier verifyData:testFileData signatures:createHybridSignatures(nil, nil, _sha512Digest) fileKind:SUSignatureVerifierFileKindReleaseNotes verifierInformation:nil error:&error],
+                  @"Pass with just a digest if app has ML-DSA key: %@", error);
+    
+    XCTAssertFalse([hybridVerifier verifyData:testFileData signatures:createHybridSignatures(nil, nil, _sha512DigestOfOtherData) fileKind:SUSignatureVerifierFileKindReleaseNotes verifierInformation:nil error:&error],
+                   @"Fail if digest doesn't match: %@", error);
+    
+    XCTAssertFalse([hybridVerifier verifyData:testFileData signatures:createHybridSignatures(_edSig, nil, nil) fileKind:SUSignatureVerifierFileKindReleaseNotes verifierInformation:nil error:&error],
+                   @"Digest must be present if app has ML-DSA key: %@", error);
+    
+    XCTAssertFalse([hybridVerifier verifyData:testFileData signatures:createHybridSignatures(_edSig, nil, _sha512DigestOfOtherData) fileKind:SUSignatureVerifierFileKindReleaseNotes verifierInformation:nil error:&error],
+                   @"Fail if digest doesn't match even if EdDSA signature is good: %@", error);
+    
+    SUPublicKeys *edOnlyKeys = [[SUPublicKeys alloc] initWithEd:_pubEdKey mlDsa:nil dsa:nil];
+    SUSignatureVerifier *edOnlyVerifier = [[SUSignatureVerifier alloc] initWithPublicKeys:edOnlyKeys];
+    
+    XCTAssertTrue([edOnlyVerifier verifyData:testFileData signatures:createHybridSignatures(nil, nil, _sha512Digest) fileKind:SUSignatureVerifierFileKindReleaseNotes verifierInformation:nil error:&error],
+                  @"Pass with just a digest if app has EdDSA key: %@", error);
+    
+    XCTAssertTrue([edOnlyVerifier verifyData:testFileData signatures:createHybridSignatures(_edSig, nil, nil) fileKind:SUSignatureVerifierFileKindReleaseNotes verifierInformation:nil error:&error],
+                  @"Pass with just an EdDSA signature if app has no ML-DSA key: %@", error);
+    
+    XCTAssertFalse([edOnlyVerifier verifyData:testFileData signatures:createHybridSignatures(nil, nil, nil) fileKind:SUSignatureVerifierFileKindReleaseNotes verifierInformation:nil error:&error],
+                   @"Fail if neither digest nor EdDSA signature is present: %@", error);
 }
 
 @end

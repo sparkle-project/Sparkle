@@ -75,7 +75,11 @@ class SUFeedSignatureVerifierTest: XCTestCase {
     
     private func verifyAppcast(contentData: Data, edSignature: String?, mlDsaSignature: String?, usingMLDSAPublicKey: Bool) throws {
         let publicKeys = SUPublicKeys(ed: publicEdKey.base64EncodedString(), mlDsa: usingMLDSAPublicKey ? Data(publicMLDSAKey).base64EncodedString() : nil, dsa: nil)
+#if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
         let signatures = SUSignatures(ed: edSignature, mlDsa: mlDsaSignature, sha512Digest: nil, dsa: nil)
+#else
+        let signatures = SUSignatures(ed: edSignature, mlDsa: mlDsaSignature, sha512Digest: nil)
+#endif
         
         let verifierInformation = SPUVerifierInformation(expectedVersion: nil, expectedContentLength: UInt64(contentData.count))
         verifierInformation.actualContentLength = UInt64(contentData.count)
