@@ -5,18 +5,18 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>CodeSignedBothNew</string>
+	<string>CodeSignedEDAndInvalidMLDSA</string>
 	<key>CFBundlePackageType</key>
 	<string>BNDL</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>1.0</string>
+	<key>CFBundleIdentifier</key>
+	<string>org.sparkle-project.Sparkle.SUUpdateValidatorTestBundle.CodeSignedEDAndInvalidMLDSA</string>
 	<key>SUPublicEDKey</key>
 	<string>rhHib+w769W2/6/t+oM1ZxgjBB93BfBKMLO0Qo1etQs=</string>
-	<key>SUPublicDSAKeyFile</key>
-	<string>test-pubkey.pem</string>
-	<key>CFBundleIdentifier</key>
-	<string>org.sparkle-project.Sparkle.SUUpdateValidatorTestBundle.CodeSignedBothNew</string>
+	<key>SUPublicMLDSAKey</key>
+	<string>aW52YWxpZCBNTC1EU0Ega2V5</string>
 </dict>
 </plist>
