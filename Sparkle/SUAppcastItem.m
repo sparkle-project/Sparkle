@@ -21,6 +21,7 @@
 
 #define DELTA_EXPECTED_LOCALES_LIMIT 15
 
+static NSString *SUAppcastItemDateStringKey = @"dateString";
 static NSString *SUAppcastItemDeltaUpdatesKey = @"deltaUpdates";
 static NSString *SUAppcastItemDisplayVersionStringKey = @"displayVersionString";
 static NSString *SUAppcastItemSignaturesKey = @"signatures";
@@ -111,6 +112,7 @@ static NSString *SUAppcastItemSigningValidationStatusKey = @"SUAppcastItemSignin
         _deltaFromSparkleExecutableSize = [decoder decodeObjectOfClass:[NSNumber class] forKey:SUAppcastItemDeltaFromSparkleExecutableSizeKey];
         _deltaFromSparkleLocales = [decoder decodeObjectOfClasses:[NSSet setWithArray:@[[NSSet class], [NSString class]]] forKey:SUAppcastItemDeltaFromSparkleLocalesKey];
         
+        _dateString = [(NSString *)[decoder decodeObjectOfClass:[NSString class] forKey:SUAppcastItemDateStringKey] copy];
         _displayVersionString = [(NSString *)[decoder decodeObjectOfClass:[NSString class] forKey:SUAppcastItemDisplayVersionStringKey] copy];
         _signatures = (SUSignatures *)[decoder decodeObjectOfClass:[SUSignatures class] forKey:SUAppcastItemSignaturesKey];
         _releaseNotesSignatures = (SUSignatures *)[decoder decodeObjectOfClass:[SUSignatures class] forKey:SUAppcastItemReleaseNotesSignaturesKey];
@@ -199,6 +201,10 @@ static NSString *SUAppcastItemSigningValidationStatusKey = @"SUAppcastItemSignin
     
     if (_deltaFromSparkleLocales != nil) {
         [encoder encodeObject:_deltaFromSparkleLocales forKey:SUAppcastItemDeltaFromSparkleLocalesKey];
+    }
+    
+    if (_dateString != nil) {
+        [encoder encodeObject:_dateString forKey:SUAppcastItemDateStringKey];
     }
     
     if (_displayVersionString != nil) {
