@@ -1268,6 +1268,7 @@ class SUAppcastTest: XCTestCase {
         XCTAssertEqual(decodedItem.maximumOperatingSystemVersionIsOK, item.maximumOperatingSystemVersionIsOK)
         XCTAssertEqual(decodedItem.arm64HardwareRequirementIsOK, item.arm64HardwareRequirementIsOK)
 
+        XCTAssertEqual(decodedItem.mlDsaSignatureURL, item.mlDsaSignatureURL)
         for (decodedSignatures, signatures) in [(decodedItem.signatures, item.signatures), (decodedItem.releaseNotesSignatures, item.releaseNotesSignatures)] {
             XCTAssertEqual(decodedSignatures == nil, signatures == nil)
             if let decodedSignatures = decodedSignatures, let signatures = signatures {
@@ -1285,6 +1286,13 @@ class SUAppcastTest: XCTestCase {
         }
     }
 
+    private func decodeTestSignatures(_ signatures: SUSignatures?) throws -> SUSignatures {
+        let data = try NSKeyedArchiver.archivedData(withRootObject: try XCTUnwrap(signatures), requiringSecureCoding: true)
+        let unarchiver = try NSKeyedUnarchiver(forReadingFrom: data)
+        unarchiver.setClass(SUSignatures.self, forClassName: "SUSignatures")
+        return try XCTUnwrap(unarchiver.decodeObject(of: SUSignatures.self, forKey: NSKeyedArchiveRootObjectKey))
+    }
+
     func testArchivingAppcastItems() throws {
         let testURL = Bundle(for: SUAppcastTest.self).url(forResource: "testappcast_archiving", withExtension: "xml")!
         let testData = try Data(contentsOf: testURL)
@@ -1298,6 +1306,19 @@ class SUAppcastTest: XCTestCase {
         XCTAssertEqual(appcast.items[0].deltaUpdates?.count, 1)
         XCTAssertTrue(appcast.items[0].isCriticalUpdate)
         XCTAssertTrue(appcast.items[1].isInformationOnlyUpdate)
+
+        let signatures = try decodeTestSignatures(appcast.items[0].signatures)
+        XCTAssertEqual(signatures.mlDsaSignatureStatus, .present)
+        XCTAssertNil(appcast.items[0].mlDsaSignatureURL)
+
+        let releaseNotesSignatures = try decodeTestSignatures(appcast.items[0].releaseNotesSignatures)
+        XCTAssertEqual(releaseNotesSignatures.sha512DigestStatus, .present)
+
+        let deltaItem = try XCTUnwrap(appcast.items[0].deltaUpdates?["1.0"])
+        let deltaSignatures = try decodeTestSignatures(deltaItem.signatures)
+        XCTAssertEqual(deltaSignatures.mlDsaSignatureStatus, .absent)
+        XCTAssertEqual(deltaSignatures.sha512DigestStatus, .present)
+        XCTAssertEqual(deltaItem.mlDsaSignatureURL?.absoluteString, "https://example.com/app.delta.mldsa")
 
         for item in appcast.items {
             let data = try NSKeyedArchiver.archivedData(withRootObject: item, requiringSecureCoding: true)
