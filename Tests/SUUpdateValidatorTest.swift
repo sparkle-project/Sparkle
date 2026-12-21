@@ -26,10 +26,14 @@ class SUUpdateValidatorTest: XCTestCase {
         case codeSignedEDAndMLDSA = "CodeSignedEDAndMLDSA"
         case codeSignedEDAndMLDSANew = "CodeSignedEDAndMLDSANew"
         case codeSignedEDAndInvalidMLDSA = "CodeSignedEDAndInvalidMLDSA"
+        case mlDsaOnly = "MLDSAOnly"
+        case codeSignedMLDSAOnly = "CodeSignedMLDSAOnly"
 
-        var hasAnyKeys: Bool {
+        var hasAnyKeysWithoutMLDSA: Bool {
             switch self {
             case .none, .codeSignedOnly, .codeSignedOnlyNew, .codeSignedInvalidOnly:
+                return false
+            case .mlDsaOnly, .codeSignedMLDSAOnly:
                 return false
             case .edOnly, .dsaAndED, .codeSignedDSAAndED, .codeSignedDSAAndEDNew, .codeSignedOldED, .codeSignedInvalid:
                 return true
@@ -44,11 +48,11 @@ class SUUpdateValidatorTest: XCTestCase {
             switch self {
             case .codeSignedOnly, .codeSignedOnlyNew, .codeSignedDSAAndEDNew, .codeSignedOldED, .codeSignedDSAAndED:
                 return true
-            case .codeSignedEDAndMLDSA, .codeSignedEDAndMLDSANew, .codeSignedEDAndInvalidMLDSA:
+            case .codeSignedEDAndMLDSA, .codeSignedEDAndMLDSANew, .codeSignedEDAndInvalidMLDSA, .codeSignedMLDSAOnly:
                 return true
             case .none, .dsaOnly, .edOnly, .dsaAndED, .codeSignedInvalid, .codeSignedInvalidOnly:
                 return false
-            case .edAndMLDSA:
+            case .edAndMLDSA, .mlDsaOnly:
                 return false
             }
         }
@@ -255,7 +259,7 @@ class SUUpdateValidatorTest: XCTestCase {
     func testPostValidationWithKeyRemoval() {
         for bundleConfig in BundleConfig.allCases {
 #if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
-            testPostValidation(oldBundle: .dsaOnly, newBundle: bundleConfig, signatures: SignatureConfig(ed: .valid, dsa: .valid), expectedResult: bundleConfig.hasAnyKeys && bundleConfig != .codeSignedInvalid)
+            testPostValidation(oldBundle: .dsaOnly, newBundle: bundleConfig, signatures: SignatureConfig(ed: .valid, dsa: .valid), expectedResult: bundleConfig.hasAnyKeysWithoutMLDSA && bundleConfig != .codeSignedInvalid)
 #else
             testPostValidation(oldBundle: .dsaOnly, newBundle: bundleConfig, signatures: SignatureConfig(ed: .valid), expectedResult: false)
 #endif
@@ -265,12 +269,12 @@ class SUUpdateValidatorTest: XCTestCase {
 #else
                 let signatureConfig = SignatureConfig(ed: .valid)
 #endif
-                testPostValidation(oldBundle: .edOnly, newBundle: bundleConfig, signatures: signatureConfig, expectedResult: bundleConfig.hasAnyKeys && bundleConfig != .codeSignedInvalid)
+                testPostValidation(oldBundle: .edOnly, newBundle: bundleConfig, signatures: signatureConfig, expectedResult: bundleConfig.hasAnyKeysWithoutMLDSA && bundleConfig != .codeSignedInvalid)
             }
 #if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
-            testPostValidation(oldBundle: .dsaAndED, newBundle: bundleConfig, signatures: SignatureConfig(ed: .valid, dsa: .valid), expectedResult: bundleConfig.hasAnyKeys && bundleConfig != .codeSignedInvalid)
+            testPostValidation(oldBundle: .dsaAndED, newBundle: bundleConfig, signatures: SignatureConfig(ed: .valid, dsa: .valid), expectedResult: bundleConfig.hasAnyKeysWithoutMLDSA && bundleConfig != .codeSignedInvalid)
 #else
-            testPostValidation(oldBundle: .dsaAndED, newBundle: bundleConfig, signatures: SignatureConfig(ed: .valid), expectedResult: bundleConfig.hasAnyKeys && bundleConfig != .codeSignedInvalid)
+            testPostValidation(oldBundle: .dsaAndED, newBundle: bundleConfig, signatures: SignatureConfig(ed: .valid), expectedResult: bundleConfig.hasAnyKeysWithoutMLDSA && bundleConfig != .codeSignedInvalid)
 #endif
             do {
 #if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
@@ -278,7 +282,7 @@ class SUUpdateValidatorTest: XCTestCase {
 #else
                 let signatureConfig = SignatureConfig(ed: .valid)
 #endif
-                testPostValidation(oldBundle: .codeSignedDSAAndED, newBundle: bundleConfig, signatures: signatureConfig, expectedResult: bundleConfig.hasAnyKeys && bundleConfig.isValidCodeSigned)
+                testPostValidation(oldBundle: .codeSignedDSAAndED, newBundle: bundleConfig, signatures: signatureConfig, expectedResult: bundleConfig.hasAnyKeysWithoutMLDSA && bundleConfig.isValidCodeSigned)
             }
         }
     }
@@ -291,6 +295,9 @@ class SUUpdateValidatorTest: XCTestCase {
             testPrevalidation(bundle: .codeSignedEDAndMLDSA, signatures: signatureConfig, expectedResult: signatureIsValid)
             
             testPrevalidation(bundle: .codeSignedEDAndInvalidMLDSA, signatures: signatureConfig, expectedResult: false)
+            
+            testPrevalidation(bundle: .mlDsaOnly, signatures: signatureConfig, expectedResult: signatureConfig.mlDsa == .valid)
+            testPrevalidation(bundle: .codeSignedMLDSAOnly, signatures: signatureConfig, expectedResult: signatureConfig.mlDsa == .valid)
         }
     }
     
@@ -328,6 +335,16 @@ class SUUpdateValidatorTest: XCTestCase {
             testValidationBeforeAndAfterExtraction(oldBundle: .codeSignedEDAndMLDSA, newBundle: .codeSignedOnly, signatures: signatureConfig, expectedResult: false)
             
             testValidationBeforeAndAfterExtraction(oldBundle: .codeSignedEDAndMLDSA, newBundle: .edAndMLDSA, signatures: signatureConfig, expectedResult: false)
+            
+            testValidationBeforeAndAfterExtraction(oldBundle: .codeSignedEDAndMLDSA, newBundle: .codeSignedMLDSAOnly, signatures: signatureConfig, expectedResult: signatureIsValid)
+            testValidationBeforeAndAfterExtraction(oldBundle: .edAndMLDSA, newBundle: .mlDsaOnly, signatures: signatureConfig, expectedResult: signatureIsValid)
+            
+            testValidationBeforeAndAfterExtraction(oldBundle: .codeSignedMLDSAOnly, newBundle: .codeSignedMLDSAOnly, signatures: signatureConfig, expectedResult: signatureConfig.mlDsa == .valid)
+            testValidationBeforeAndAfterExtraction(oldBundle: .mlDsaOnly, newBundle: .mlDsaOnly, signatures: signatureConfig, expectedResult: signatureConfig.mlDsa == .valid)
+            testValidationBeforeAndAfterExtraction(oldBundle: .codeSignedMLDSAOnly, newBundle: .codeSignedEDAndMLDSA, signatures: signatureConfig, expectedResult: signatureConfig.mlDsa == .valid)
+            
+            testValidationBeforeAndAfterExtraction(oldBundle: .codeSignedMLDSAOnly, newBundle: .codeSignedOldED, signatures: signatureConfig, expectedResult: false)
+            testValidationBeforeAndAfterExtraction(oldBundle: .codeSignedMLDSAOnly, newBundle: .codeSignedOnly, signatures: signatureConfig, expectedResult: false)
         }
     }
     
@@ -337,6 +354,9 @@ class SUUpdateValidatorTest: XCTestCase {
             testPostValidation(oldBundle: .codeSignedDSAAndED, newBundle: .codeSignedEDAndMLDSA, signatures: signatureConfig, expectedResult: signatureConfig.isValidWithoutMLDSA)
             
             testPostValidation(oldBundle: .codeSignedOldED, newBundle: .codeSignedEDAndMLDSA, signatures: signatureConfig, expectedResult: signatureConfig.isValidWithoutMLDSA)
+            
+            testPostValidation(oldBundle: .edOnly, newBundle: .mlDsaOnly, signatures: signatureConfig, expectedResult: false)
+            testPostValidation(oldBundle: .codeSignedOldED, newBundle: .codeSignedMLDSAOnly, signatures: signatureConfig, expectedResult: false)
         }
     }
 

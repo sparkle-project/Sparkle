@@ -198,10 +198,12 @@ func makeAppcasts(archivesSourceDir: URL, outputPathURL: URL?, cacheDirectory ca
                     print("Note: did not sign with legacy DSA \(update.archivePath.path) because private DSA key file was not specified")
                 }
 #endif
-                if let publicEdKey = update.publicEdKey {
+                if update.publicEdKey != nil || update.publicMLDSAKey != nil {
                     if keys.privateEdKey != nil {
                         do {
-                            let signatures = try updateSignatures(archivePath: update.archivePath, publicEdKey: publicEdKey, publicMLDSAKey: update.publicMLDSAKey, feedSignatures: feedSignatures[update.version]?.update, keys: keys, inlineSignatures: inlineSignatures)
+                            // If a new update doesn't use EdDSA, an older one might for migration purposes
+                            // So if we have access to EdDSA keys, use them just in case
+                            let signatures = try updateSignatures(archivePath: update.archivePath, publicEdKey: update.publicEdKey ?? keys.publicEdKey, publicMLDSAKey: update.publicMLDSAKey, feedSignatures: feedSignatures[update.version]?.update, keys: keys, inlineSignatures: inlineSignatures)
                             update.edSignature = signatures.edSignature
                             update.mlDsaSignature = signatures.mlDsaSignature
                             update.sha512Digest = signatures.sha512Digest
@@ -262,7 +264,7 @@ func makeAppcasts(archivesSourceDir: URL, outputPathURL: URL?, cacheDirectory ca
                 }
                 
                 // Old version will not be able to verify the new version
-                if !item.supportsDSA && item.publicEdKey == nil {
+                if !item.supportsDSA && item.publicEdKey == nil && item.publicMLDSAKey == nil {
                     continue
                 }
                 
@@ -308,14 +310,15 @@ func makeAppcasts(archivesSourceDir: URL, outputPathURL: URL?, cacheDirectory ca
                 
                 // Deltas are verified by the old app, so our signing keys need to match the public keys in the old app,
                 // which may not be the case if keys have been rotated since then.
-                // The old app needs a valid EdDSA (or legacy DSA) signature, and also a valid ML-DSA signature if it has an ML-DSA public key.
+                // The old app needs a valid EdDSA (or legacy DSA) signature if it has an EdDSA (or DSA) public key, and also a valid ML-DSA signature if it has an ML-DSA public key.
                 // If we can't provide these, there is no point in generating a new delta that the old app will reject.
+                let requiresDSASignature = (item.publicEdKey != nil || item.supportsDSA)
                 let canSignDelta: Bool
                 do {
                     let edKeyMatches = (item.publicEdKey != nil && item.publicEdKey == keys.publicEdKey)
                     let canSignWithLegacyDSA = (item.supportsDSA && keys.privateDSAKey != nil)
                     let mlDsaKeyMatches = (item.publicMLDSAKey == nil || item.publicMLDSAKey == keys.mlDsaKeyPair?.publicKey)
-                    canSignDelta = (edKeyMatches || canSignWithLegacyDSA) && mlDsaKeyMatches
+                    canSignDelta = (!requiresDSASignature || edKeyMatches || canSignWithLegacyDSA) && mlDsaKeyMatches
                 }
 
                 var delta: DeltaUpdate
@@ -444,7 +447,7 @@ func makeAppcasts(archivesSourceDir: URL, outputPathURL: URL?, cacheDirectory ca
                         hasAnyDSASignature = hasAnyDSASignature || (delta.dsaSignature != nil)
 #endif
                         let missingMLDSASignature = (item.publicMLDSAKey != nil && delta.mlDsaSignature == nil)
-                        if !hasAnyDSASignature || missingMLDSASignature {
+                        if (requiresDSASignature && !hasAnyDSASignature) || missingMLDSASignature {
                             // If our keys match the old app, signing failed unexpectedly, so don't try this delta again in later runs.
                             // Otherwise only leave the delta out of this run, because it may be signed later using the right keys.
                             if canSignDelta {
