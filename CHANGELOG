@@ -1,3 +1,9 @@
+# 2.11.1
+
+* Fix potential underflow/overflow issues in bsdiff (#2984) (Zorg)
+* Fix not being able to resume update with informationalUpdate information (#2981) (Zorg, hiddensev)
+* Add archiver tests for the appcast items and fix dateString not being archived (#2986) (Zorg)
+
 # 2.11.0
 
 * Add sparkle:bundleIdentifier element on appcast for signed feeds (#2954) (Zorg)
