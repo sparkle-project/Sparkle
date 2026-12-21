@@ -403,7 +403,7 @@ BOOL getRawHashOfTreeAndFileTablesWithVersion(void *hashBuffer, NSString *path, 
 void getRawHashFromDisplayHash(unsigned char *hash, NSString *hexHash)
 {
     const char *hexString = hexHash.UTF8String;
-    if (hexString == NULL) {
+    if (hexString == NULL || strlen(hexString) != BINARY_DELTA_HASH_LENGTH * 2) {
         return;
     }
     
