@@ -89,29 +89,23 @@ SUSignatureVerifierFileKind const SUSignatureVerifierFileKindReleaseNotes = @"re
 
 - (BOOL)verifyFileAtPath:(NSString *)path signatures:(SUSignatures *)signatures verifierInformation:(SPUVerifierInformation * _Nullable)verifierInformation error:(NSError * __autoreleasing *)error
 {
-    // Data is used in the cases where ed25519 signature or digest is present
-    NSData *data;
-    if (signatures.ed25519SignatureStatus != SUSigningInputStatusPresent && signatures.sha512DigestStatus != SUSigningInputStatusPresent) {
-        data = nil;
-    } else {
-        NSError *dataError = nil;
-        data = [NSData dataWithContentsOfFile:path options:NSDataReadingMappedIfSafe error:&dataError];
+    NSError *dataError = nil;
+    NSData *data = [NSData dataWithContentsOfFile:path options:NSDataReadingMappedIfSafe error:&dataError];
+    
+    if (data == nil || data.length == 0) {
+        SULog(SULogLevelError, @"Failed to load file %@: %@", path, dataError);
         
-        if (data == nil || data.length == 0) {
-            SULog(SULogLevelError, @"Failed to load file %@: %@", path, dataError);
-            
-            if (error != NULL) {
-                NSMutableDictionary *userInfo = [NSMutableDictionary dictionary];
-                userInfo[NSLocalizedDescriptionKey] = [NSString stringWithFormat:@"Failed to load file: %@", path];
-                if (dataError != nil) {
-                    userInfo[NSUnderlyingErrorKey] = dataError;
-                }
-                
-                *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUValidationError userInfo:[userInfo copy]];
+        if (error != NULL) {
+            NSMutableDictionary *userInfo = [NSMutableDictionary dictionary];
+            userInfo[NSLocalizedDescriptionKey] = [NSString stringWithFormat:@"Failed to load file: %@", path];
+            if (dataError != nil) {
+                userInfo[NSUnderlyingErrorKey] = dataError;
             }
             
-            return NO;
+            *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUValidationError userInfo:[userInfo copy]];
         }
+        
+        return NO;
     }
     
     return [self verifyData:data signatures:signatures fileKind:SUSignatureVerifierFileKindUpdate fromPath:path verifierInformation:verifierInformation error:error];
@@ -284,6 +278,10 @@ static void appendDiscrepancyInformation(NSMutableString *message, NSString *fil
     case SUSigningInputStatusAbsent:
         if (signatures.ed25519SignatureStatus != SUSigningInputStatusAbsent) {
             SULog(SULogLevelDefault, @"The %@ has an EdDSA signature, but it won't be used, because the old app doesn't have an EdDSA public key", fileKind);
+        }
+
+        if (_pubKeys.mlDsaPubKeyStatus == SUSigningInputStatusPresent) {
+            return [self verifyMLDSASignatureOfData:data signatures:signatures fileKind:fileKind fromPath:path verifierInformation:verifierInformation error:error];
         }
         break;
     case SUSigningInputStatusInvalid:

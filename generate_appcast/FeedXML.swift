@@ -771,8 +771,8 @@ func writeAppcast(appcastDestPath: URL, keys: PrivateKeys, disableEmbeddedSignWa
             appcastIsUnchanged = false
         }
         
-        if let latestUpdate = appcast.versionsInFeed.lazy.compactMap({ appcast.archives[$0] }).first(where: { $0.publicEdKey != nil }),
-           latestUpdate.publicEdKey != publicKey || (latestUpdate.publicMLDSAKey != nil && latestUpdate.publicMLDSAKey != mlDsaKeyPair?.publicKey) {
+        if let latestUpdate = appcast.versionsInFeed.lazy.compactMap({ appcast.archives[$0] }).first(where: { $0.publicEdKey != nil || $0.publicMLDSAKey != nil }),
+           (latestUpdate.publicEdKey != nil && latestUpdate.publicEdKey != publicKey) || (latestUpdate.publicMLDSAKey != nil && latestUpdate.publicMLDSAKey != mlDsaKeyPair?.publicKey) {
             print("Warning: \(appcastDestPath.lastPathComponent) is signed with keys that do not match the public keys in \(latestUpdate.archivePath.lastPathComponent). Apps that require a signed feed may reject it. Use --account if the app uses keys from another Keychain account (e.g. --account \(legacyDefaultAccount))")
         }
         

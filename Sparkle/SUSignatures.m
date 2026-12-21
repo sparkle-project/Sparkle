@@ -308,9 +308,6 @@ static BOOL decodeStatus(NSCoder *decoder, NSString *key, SUSigningInputStatus *
 
             if (_mlDsaPubKeyStatus == SUSigningInputStatusInvalid) {
                 SULog(SULogLevelError, @"The provided public ML-DSA key could not be decoded.");
-            } else if (_ed25519PubKeyStatus != SUSigningInputStatusPresent) {
-                _mlDsaPubKeyStatus = SUSigningInputStatusInvalid;
-                SULog(SULogLevelError, @"The provided public ML-DSA key requires a valid public EdDSA key to also be provided.");
             }
         }
     }

@@ -343,13 +343,7 @@ NSString *const SUUpdaterAppcastNotificationKey = @"SUUpdaterAppCastNotification
 
     if (publicKeys.mlDsaPubKeyStatus == SUSigningInputStatusInvalid) {
         if (error != NULL) {
-            NSString *description;
-            if (publicKeys.ed25519PubKeyStatus != SUSigningInputStatusPresent) {
-                description = [NSString stringWithFormat:@"The ML-DSA public key requires a valid EdDSA public key to also be provided for %@.", hostName];
-            } else {
-                description = [NSString stringWithFormat:@"The ML-DSA public key is not valid for %@.", hostName];
-            }
-            *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUNoPublicDSAFoundError userInfo:@{ NSLocalizedDescriptionKey: description }];
+            *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUNoPublicDSAFoundError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"The ML-DSA public key is not valid for %@.", hostName] }];
         }
         return NO;
     }
@@ -374,8 +368,8 @@ NSString *const SUUpdaterAppcastNotificationKey = @"SUUpdaterAppCastNotification
                 _loggedNoSecureKeyWarning = YES;
             }
         }
-    } else if (publicKeys.ed25519PubKey == nil) {
-        // No EdDSA key is available, so app must be using DSA
+    } else if (publicKeys.ed25519PubKey == nil && publicKeys.mlDsaPubKey == nil) {
+        // No EdDSA or ML-DSA key is available, so app must be using DSA
         if (_updatingMainBundle) {
             if (error != NULL) {
                 *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUNoPublicDSAFoundError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"For security reasons, the signing keys for %@ which are using DSA need to be upgraded. Please visit Sparkle's documentation for migration information: https://sparkle-project.org/documentation#3-segue-for-security-concerns.", hostName] }];
