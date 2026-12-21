@@ -1229,4 +1229,80 @@ class SUAppcastTest: XCTestCase {
         let appcastWithoutBundleIdentifiers = try SUAppcast(xmlData: testDataWithoutBundleIdentifiers, relativeTo: nil, stateResolver: stateResolver, signingValidationStatus: .succeeded)
         XCTAssertEqual(appcastWithoutBundleIdentifiers.bundleIdentifiers, [])
     }
+
+    private func checkArchivedItem(_ decodedItem: SUAppcastItem, matches item: SUAppcastItem) throws {
+        XCTAssertEqual(decodedItem.title, item.title)
+        XCTAssertEqual(decodedItem.versionString, item.versionString)
+        XCTAssertEqual(decodedItem.displayVersionString, item.displayVersionString)
+        XCTAssertEqual(decodedItem.dateString, item.dateString)
+        XCTAssertEqual(decodedItem.date, item.date)
+        XCTAssertEqual(decodedItem.itemDescription, item.itemDescription)
+        XCTAssertEqual(decodedItem.itemDescriptionFormat, item.itemDescriptionFormat)
+        XCTAssertEqual(decodedItem.fileURL, item.fileURL)
+        XCTAssertEqual(decodedItem.contentLength, item.contentLength)
+        XCTAssertEqual(decodedItem.infoURL, item.infoURL)
+        XCTAssertEqual(decodedItem.releaseNotesURL, item.releaseNotesURL)
+        XCTAssertEqual(decodedItem.releaseNotesContentLength, item.releaseNotesContentLength)
+        XCTAssertEqual(decodedItem.fullReleaseNotesURL, item.fullReleaseNotesURL)
+        XCTAssertEqual(decodedItem.minimumSystemVersion, item.minimumSystemVersion)
+        XCTAssertEqual(decodedItem.maximumSystemVersion, item.maximumSystemVersion)
+        XCTAssertEqual(decodedItem.minimumAutoupdateVersion, item.minimumAutoupdateVersion)
+        XCTAssertEqual(decodedItem.minimumUpdateVersion, item.minimumUpdateVersion)
+        XCTAssertEqual(decodedItem.ignoreSkippedUpgradesBelowVersion, item.ignoreSkippedUpgradesBelowVersion)
+        XCTAssertEqual(decodedItem.hardwareRequirements, item.hardwareRequirements)
+        XCTAssertEqual(decodedItem.osString, item.osString)
+        XCTAssertEqual(decodedItem.channel, item.channel)
+        XCTAssertEqual(decodedItem.phasedRolloutInterval, item.phasedRolloutInterval)
+        XCTAssertEqual(decodedItem.installationType, item.installationType)
+        XCTAssertEqual(decodedItem.signingValidationStatus, item.signingValidationStatus)
+        XCTAssertEqual(decodedItem.deltaFromSparkleExecutableSize, item.deltaFromSparkleExecutableSize)
+        XCTAssertEqual(decodedItem.deltaFromSparkleLocales, item.deltaFromSparkleLocales)
+        XCTAssertEqual(decodedItem.propertiesDictionary as NSDictionary, item.propertiesDictionary as NSDictionary)
+
+        XCTAssertEqual(decodedItem.isDeltaUpdate, item.isDeltaUpdate)
+        XCTAssertEqual(decodedItem.isCriticalUpdate, item.isCriticalUpdate)
+        XCTAssertEqual(decodedItem.isMajorUpgrade, item.isMajorUpgrade)
+        XCTAssertEqual(decodedItem.isInformationOnlyUpdate, item.isInformationOnlyUpdate)
+        XCTAssertEqual(decodedItem.minimumUpdateVersionIsOK, item.minimumUpdateVersionIsOK)
+        XCTAssertEqual(decodedItem.minimumOperatingSystemVersionIsOK, item.minimumOperatingSystemVersionIsOK)
+        XCTAssertEqual(decodedItem.maximumOperatingSystemVersionIsOK, item.maximumOperatingSystemVersionIsOK)
+        XCTAssertEqual(decodedItem.arm64HardwareRequirementIsOK, item.arm64HardwareRequirementIsOK)
+
+        for (decodedSignatures, signatures) in [(decodedItem.signatures, item.signatures), (decodedItem.releaseNotesSignatures, item.releaseNotesSignatures)] {
+            XCTAssertEqual(decodedSignatures == nil, signatures == nil)
+            if let decodedSignatures = decodedSignatures, let signatures = signatures {
+                let decodedSignaturesData = try NSKeyedArchiver.archivedData(withRootObject: decodedSignatures, requiringSecureCoding: true)
+                let signaturesData = try NSKeyedArchiver.archivedData(withRootObject: signatures, requiringSecureCoding: true)
+                XCTAssertEqual(decodedSignaturesData, signaturesData)
+            }
+        }
+
+        let deltaUpdates = item.deltaUpdates ?? [:]
+        let decodedDeltaUpdates = decodedItem.deltaUpdates ?? [:]
+        XCTAssertEqual(Set(decodedDeltaUpdates.keys), Set(deltaUpdates.keys))
+        for (version, deltaItem) in deltaUpdates {
+            try checkArchivedItem(try XCTUnwrap(decodedDeltaUpdates[version]), matches: deltaItem)
+        }
+    }
+
+    func testArchivingAppcastItems() throws {
+        let testURL = Bundle(for: SUAppcastTest.self).url(forResource: "testappcast_archiving", withExtension: "xml")!
+        let testData = try Data(contentsOf: testURL)
+
+        let versionComparator = SUStandardVersionComparator.default
+        let stateResolver = SPUAppcastItemStateResolver(hostVersion: "1.0", applicationVersionComparator: versionComparator, standardVersionComparator: versionComparator)
+        let appcast = try SUAppcast(xmlData: testData, relativeTo: URL(string: "https://example.com/appcast.xml"), stateResolver: stateResolver, signingValidationStatus: .succeeded)
+
+        XCTAssertEqual(appcast.items.count, 3)
+        XCTAssertNotNil(appcast.items[0].date)
+        XCTAssertEqual(appcast.items[0].deltaUpdates?.count, 1)
+        XCTAssertTrue(appcast.items[0].isCriticalUpdate)
+        XCTAssertTrue(appcast.items[1].isInformationOnlyUpdate)
+
+        for item in appcast.items {
+            let data = try NSKeyedArchiver.archivedData(withRootObject: item, requiringSecureCoding: true)
+            let decodedItem = try XCTUnwrap(NSKeyedUnarchiver.unarchivedObject(ofClass: SUAppcastItem.self, from: data))
+            try checkArchivedItem(decodedItem, matches: item)
+        }
+    }
 }

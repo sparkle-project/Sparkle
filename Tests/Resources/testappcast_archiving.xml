@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+<channel>
+    <item>
+        <title>Version 3.0</title>
+        <pubDate>Sat, 26 Jul 2014 15:20:11 +0000</pubDate>
+        <link>info.html</link>
+        <description sparkle:format="markdown">desc</description>
+        <sparkle:version>3.0</sparkle:version>
+        <sparkle:shortVersionString>3.0 beta</sparkle:shortVersionString>
+        <sparkle:releaseNotesLink sparkle:edSignature="YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYQ==" length="44">notes.html</sparkle:releaseNotesLink>
+        <sparkle:fullReleaseNotesLink>full.html</sparkle:fullReleaseNotesLink>
+        <sparkle:minimumSystemVersion>10.13</sparkle:minimumSystemVersion>
+        <sparkle:maximumSystemVersion>99.0</sparkle:maximumSystemVersion>
+        <sparkle:minimumAutoupdateVersion>2.0</sparkle:minimumAutoupdateVersion>
+        <sparkle:minimumUpdateVersion>0.5</sparkle:minimumUpdateVersion>
+        <sparkle:ignoreSkippedUpgradesBelowVersion>2.5</sparkle:ignoreSkippedUpgradesBelowVersion>
+        <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+        <sparkle:phasedRolloutInterval>86400</sparkle:phasedRolloutInterval>
+        <sparkle:channel>beta</sparkle:channel>
+        <sparkle:criticalUpdate sparkle:version="1.5"/>
+        <sparkle:tags><sparkle:criticalUpdate/></sparkle:tags>
+        <sparkle:informationalUpdate>
+            <sparkle:version>0.9</sparkle:version>
+            <sparkle:belowVersion>0.8</sparkle:belowVersion>
+        </sparkle:informationalUpdate>
+        <enclosure url="app.zip" length="1234" type="application/octet-stream" sparkle:os="macos" sparkle:edSignature="YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYQ=="/>
+        <sparkle:deltas>
+            <enclosure url="app.delta" length="12" type="application/octet-stream" sparkle:deltaFrom="1.0" sparkle:deltaFromSparkleExecutableSize="555" sparkle:deltaFromSparkleLocales="en,de" sparkle:edSignature="YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYQ=="/>
+        </sparkle:deltas>
+    </item>
+    <item>
+        <title>Version 4.0</title>
+        <link>https://example.com/info.html</link>
+        <sparkle:version>4.0</sparkle:version>
+        <sparkle:informationalUpdate/>
+    </item>
+    <item>
+        <title>Version 5.0</title>
+        <sparkle:version>5.0</sparkle:version>
+        <enclosure url="https://example.com/app.zip" length="1"/>
+    </item>
+</channel>
+</rss>
