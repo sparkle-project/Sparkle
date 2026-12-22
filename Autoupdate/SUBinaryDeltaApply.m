@@ -32,7 +32,8 @@ static BOOL applyBinaryDeltaToFile(NSString *patchFile, NSString *sourceFilePath
 
 BOOL applyBinaryDelta(NSString *source, NSString *finalDestination, NSString *patchFile, BOOL verbose, void (^progressCallback)(double progress), NSError *__autoreleasing *error)
 {
-    SPUDeltaArchiveHeader *header = nil;
+    // Ensure before/after hash data from the header is not freed
+    NS_VALID_UNTIL_END_OF_SCOPE SPUDeltaArchiveHeader *header = nil;
     id<SPUDeltaArchiveProtocol> archive = SPUDeltaArchiveReadPatchAndHeader(patchFile, &header);
     if (archive.error != nil) {
         if (error != NULL) {

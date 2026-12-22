@@ -120,7 +120,8 @@ extern char *xar_get_safe_path(xar_file_t f) __attribute__((weak_import));
 
     xar_subdoc_t subdoc;
     for (subdoc = xar_subdoc_first(_x); subdoc; subdoc = xar_subdoc_next(subdoc)) {
-        if (strcmp(xar_subdoc_name(subdoc), BINARY_DELTA_ATTRIBUTES_KEY) == 0) {
+        const char *subdocName = xar_subdoc_name(subdoc);
+        if (subdocName != NULL && strcmp(subdocName, BINARY_DELTA_ATTRIBUTES_KEY) == 0) {
             {
                 // available in version 2.0 or later
                 const char *value = NULL;
@@ -372,7 +373,7 @@ static xar_file_t xarAddFile(NSMutableDictionary<NSString *, NSValue *> *fileTab
         uint16_t mode = 0;
         {
             const char *value = NULL;
-            if (xar_prop_get(file, MODIFY_PERMISSIONS_KEY, &value) == 0) {
+            if (xar_prop_get(file, MODIFY_PERMISSIONS_KEY, &value) == 0 && value != NULL) {
                 commands |= SPUDeltaItemCommandModifyPermissions;
                 mode = (uint16_t)[@(value) intValue];
             }
