@@ -76,9 +76,14 @@ static WKUserScript *makeUserScriptWithInjectedStyleSource(NSString *styleSource
     NSString *strippedStyleSource = [styleSource stringByReplacingOccurrencesOfString:@"\n" withString:@""];
 
     // Loaded from Sparkle/ReleaseNotesStyle.js
-    NSString *scriptSource = [NSString stringWithContentsOfFile:[[NSBundle bundleForClass:[SUWKWebView class]] pathForResource:@"ReleaseNotesStyle" ofType:@"js"]
+    NSError *scriptSourceError = nil;
+    NSString * _Nullable scriptSource = [NSString stringWithContentsOfFile:[[NSBundle bundleForClass:[SUWKWebView class]] pathForResource:@"ReleaseNotesStyle" ofType:@"js"]
                                                    encoding:NSUTF8StringEncoding
-                                                      error:nil];
+                                                      error:&scriptSourceError];
+    if (scriptSource == nil) {
+        SULog(SULogLevelError, @"Error: failed to load style script with error: %@. The style will not be injected.", scriptSourceError);
+        return nil;
+    }
     scriptSource = [scriptSource stringByReplacingOccurrencesOfString:@"%@" withString:strippedStyleSource];
 
     return [[WKUserScript alloc] initWithSource:scriptSource injectionTime:WKUserScriptInjectionTimeAtDocumentEnd forMainFrameOnly:YES];
@@ -97,9 +102,14 @@ static WKUserScript *makeUserScriptForExposingCurrentRelease(NSString *releaseSt
     // This script adds the `sparkle-installed-version` class to all elements which have a matching `data-sparkle-version` attribute
     // (script source is loaded from Sparkle/ReleaseNotesInstalledVersion.js)
     // Loaded from Sparkle/ReleaseNotesInstalledVersion.js
-    NSString *scriptSource = [NSString stringWithContentsOfFile:[[NSBundle bundleForClass:[SUWKWebView class]] pathForResource:@"ReleaseNotesInstalledVersion" ofType:@"js"]
+    NSError *scriptSourceError = nil;
+    NSString * _Nullable scriptSource = [NSString stringWithContentsOfFile:[[NSBundle bundleForClass:[SUWKWebView class]] pathForResource:@"ReleaseNotesInstalledVersion" ofType:@"js"]
                                                    encoding:NSUTF8StringEncoding
-                                                      error:nil];
+                                                      error:&scriptSourceError];
+    if (scriptSource == nil) {
+        SULog(SULogLevelError, @"Error: failed to load installed version script with error: %@. The installed version will not be exposed to the release notes CSS.", scriptSourceError);
+        return nil;
+    }
     scriptSource = [scriptSource stringByReplacingOccurrencesOfString:@"%@" withString:releaseString];
 
     return [[WKUserScript alloc] initWithSource:scriptSource injectionTime:WKUserScriptInjectionTimeAtDocumentEnd forMainFrameOnly:YES];
@@ -108,12 +118,17 @@ static WKUserScript *makeUserScriptForExposingCurrentRelease(NSString *releaseSt
 // This script wraps every match of the search string in a <mark> element styled with a
 // yellow background, and scrolls the first match into view. Highlights are replaced
 // on each new search, and cleared entirely when searching for the empty string.
-static NSString *makeSearchHighlightingScriptSource(void)
+static NSString * _Nullable makeSearchHighlightingScriptSource(void)
 {
     // Loaded from Sparkle/ReleaseNotesSearch.js
-    return [NSString stringWithContentsOfFile:[[NSBundle bundleForClass:[SUWKWebView class]] pathForResource:@"ReleaseNotesSearch" ofType:@"js"]
+    NSError *scriptSourceError = nil;
+    NSString * _Nullable scriptSource = [NSString stringWithContentsOfFile:[[NSBundle bundleForClass:[SUWKWebView class]] pathForResource:@"ReleaseNotesSearch" ofType:@"js"]
                                    encoding:NSUTF8StringEncoding
-                                      error:nil];
+                                      error:&scriptSourceError];
+    if (scriptSource == nil) {
+        SULog(SULogLevelError, @"Error: failed to load search highlighting script with error: %@. Release notes search will not work.", scriptSourceError);
+    }
+    return scriptSource;
 }
 
 - (instancetype)initWithColorStyleSheetLocation:(NSURL *)colorStyleSheetLocation
@@ -155,7 +170,7 @@ static NSString *makeSearchHighlightingScriptSource(void)
 
         NSString *finalStyleContents = (colorStyleContents == nil)
             ? [NSString stringWithFormat:@"%@ %@", fontStyleContents, searchHighlightingStyleContents]
-            : [NSString stringWithFormat:@"%@ %@ %@", fontStyleContents, colorStyleContents, searchHighlightingStyleContents];
+            : [NSString stringWithFormat:@"%@\n%@\n%@", fontStyleContents, colorStyleContents, searchHighlightingStyleContents];
 
         // Note: we can still execute javascript via WKUserScript even if javascript is otherwise disabled from the web content
         // In fact, we must execute javascript to properly inject our default CSS style into the DOM
@@ -171,10 +186,14 @@ static NSString *makeSearchHighlightingScriptSource(void)
             [userContentController addUserScript:userScriptForExposingCurrentRelease];
         }
 
-        WKUserScript *userScriptForSearching = [[WKUserScript alloc] initWithSource:makeSearchHighlightingScriptSource()
-                                                                      injectionTime:WKUserScriptInjectionTimeAtDocumentEnd
-                                                                   forMainFrameOnly:YES];
-        [userContentController addUserScript:userScriptForSearching];
+        // Search highlighting script must always be available so that find-in-page works
+        NSString * _Nullable searchHighlightingScriptSource = makeSearchHighlightingScriptSource();
+        if (searchHighlightingScriptSource != nil) {
+            WKUserScript *userScriptForSearching = [[WKUserScript alloc] initWithSource:searchHighlightingScriptSource
+                                                                         injectionTime:WKUserScriptInjectionTimeAtDocumentEnd
+                                                                      forMainFrameOnly:YES];
+            [userContentController addUserScript:userScriptForSearching];
+        }
 
         configuration.userContentController = userContentController;
 
@@ -288,6 +307,9 @@ static void SPULoadWebContent(BOOL allowsExternalReferences, WKUserContentContro
     [WKContentRuleListStore.defaultStore compileContentRuleListForIdentifier:@"sparkle-updater"
                                                    encodedContentRuleList:encodedContentRuleList
                                                         completionHandler:^(WKContentRuleList *contentRuleList, NSError *contentRuleListError) {
+        if (contentRuleList == nil) {
+            SULog(SULogLevelError, @"Error: failed to load content rule list for WKWebView with error: %@", contentRuleListError);
+        }
         dispatch_async(dispatch_get_main_queue(), ^{
             if (contentRuleList != nil) {
                 [userContentController addContentRuleList:contentRuleList];
