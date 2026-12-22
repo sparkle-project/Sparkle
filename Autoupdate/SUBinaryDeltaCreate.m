@@ -145,8 +145,7 @@ static bool codeSignatureExtendedAttributeExists(const FTSENT *ent)
     for (size_t characterIndex = 0; characterIndex < (size_t)listSize; characterIndex++) {
         if (buffer[characterIndex] == '\0') {
             char *attribute = &buffer[startCharacterIndex];
-            size_t length = characterIndex - startCharacterIndex;
-            if (strncmp(APPLE_CODE_SIGN_XATTR_CODE_DIRECTORY_KEY, attribute, length) == 0 || strncmp(APPLE_CODE_SIGN_XATTR_CODE_REQUIREMENTS_KEY, attribute, length) == 0 || strncmp(APPLE_CODE_SIGN_XATTR_CODE_SIGNATURE_KEY, attribute, length) == 0) {
+            if (strcmp(APPLE_CODE_SIGN_XATTR_CODE_DIRECTORY_KEY, attribute) == 0 || strcmp(APPLE_CODE_SIGN_XATTR_CODE_REQUIREMENTS_KEY, attribute) == 0 || strcmp(APPLE_CODE_SIGN_XATTR_CODE_SIGNATURE_KEY, attribute) == 0) {
                 free(buffer);
                 return true;
             }
