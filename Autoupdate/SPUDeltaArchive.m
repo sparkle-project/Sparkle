@@ -17,7 +17,7 @@
 
 SPUDeltaCompressionMode SPUDeltaCompressionModeDefault = (SPUDeltaCompressionMode)UINT8_MAX;
 
-id<SPUDeltaArchiveProtocol> SPUDeltaArchiveReadPatchAndHeader(NSString *patchFile, SPUDeltaArchiveHeader * _Nullable __autoreleasing * _Nullable outHeader)
+id<SPUDeltaArchiveProtocol> SPUDeltaArchiveReadPatchAndHeader(NSString *patchFile, SUBinaryDeltaMajorVersion minimumMajorVersion, SPUDeltaArchiveHeader * _Nullable __autoreleasing * _Nullable outHeader)
 {
     id<SPUDeltaArchiveProtocol> sparkleArchive = [[SPUSparkleDeltaArchive alloc] initWithPatchFileForReading:patchFile];
     
@@ -25,7 +25,7 @@ id<SPUDeltaArchiveProtocol> SPUDeltaArchiveReadPatchAndHeader(NSString *patchFil
     if (header == nil) {
 #if SPARKLE_BUILD_LEGACY_DELTA_SUPPORT
         NSError *archiveError = sparkleArchive.error;
-        if (archiveError != nil && [archiveError.domain isEqualToString:SPARKLE_DELTA_ARCHIVE_ERROR_DOMAIN] && archiveError.code == SPARKLE_DELTA_ARCHIVE_ERROR_CODE_BAD_MAGIC) {
+        if (minimumMajorVersion <= SUBinaryDeltaMajorVersion2 && archiveError != nil && [archiveError.domain isEqualToString:SPARKLE_DELTA_ARCHIVE_ERROR_DOMAIN] && archiveError.code == SPARKLE_DELTA_ARCHIVE_ERROR_CODE_BAD_MAGIC) {
             // Retry with XAR archive if the magic value is unexpected
             [sparkleArchive close];
             
@@ -37,6 +37,8 @@ id<SPUDeltaArchiveProtocol> SPUDeltaArchiveReadPatchAndHeader(NSString *patchFil
             }
             return xarArchive;
         } else
+#else
+        (void)minimumMajorVersion;
 #endif
         {
             if (outHeader != NULL) {

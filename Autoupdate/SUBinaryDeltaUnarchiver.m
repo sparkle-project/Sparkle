@@ -19,6 +19,7 @@
     NSString *_archivePath;
     NSString *_updateHostBundlePath;
     NSString *_extractionDirectory;
+    SUBinaryDeltaMajorVersion _minimumMajorVersion;
 }
 
 + (BOOL)canUnarchivePath:(NSString *)path
@@ -31,13 +32,14 @@
     return YES;
 }
 
-- (instancetype)initWithArchivePath:(NSString *)archivePath extractionDirectory:(NSString *)extractionDirectory updateHostBundlePath:(NSString *)updateHostBundlePath
+- (instancetype)initWithArchivePath:(NSString *)archivePath extractionDirectory:(NSString *)extractionDirectory updateHostBundlePath:(NSString *)updateHostBundlePath minimumMajorVersion:(SUBinaryDeltaMajorVersion)minimumMajorVersion
 {
     self = [super init];
     if (self != nil) {
         _archivePath = [archivePath copy];
         _updateHostBundlePath = [updateHostBundlePath copy];
         _extractionDirectory = [extractionDirectory copy];
+        _minimumMajorVersion = minimumMajorVersion;
     }
     return self;
 }
@@ -63,7 +65,7 @@
     NSString *targetPath = [_extractionDirectory stringByAppendingPathComponent:[sourcePath lastPathComponent]];
     
     NSError *applyDiffError = nil;
-    BOOL success = applyBinaryDelta(sourcePath, targetPath, _archivePath, NO, ^(double progress){
+    BOOL success = applyBinaryDelta(sourcePath, targetPath, _archivePath, _minimumMajorVersion, NO, ^(double progress){
         [notifier notifyProgress:progress];
 
     }, &applyDiffError);

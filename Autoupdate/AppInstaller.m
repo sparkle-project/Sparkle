@@ -30,6 +30,7 @@
 #import "SPUVerifierInformation.h"
 #import "SUConstants.h"
 #import "SUCodeSigningVerifier.h"
+#import "SUSignatures.h"
 #import <os/lock.h>
 
 
@@ -262,7 +263,9 @@ static const NSTimeInterval SUTerminationRequestTargetWaitDelay = 2.0;
         extractionMountDirectory = nil;
     }
 
-    id<SUUnarchiverProtocol> unarchiver = [SUUnarchiver unarchiverForPath:archivePath extractionDirectory:_extractionDirectory extractionMountDirectory:extractionMountDirectory updatingHostBundlePath:_host.bundlePath decryptionPassword:_decryptionPassword expectingInstallationType:_installationType];
+    SUBinaryDeltaMajorVersion minimumDeltaMajorVersion = (_host.publicKeys.mlDsaPubKeyStatus != SUSigningInputStatusAbsent) ? SUBinaryDeltaMajorVersion3 : SUBinaryDeltaMajorVersionFirstSupported;
+
+    id<SUUnarchiverProtocol> unarchiver = [SUUnarchiver unarchiverForPath:archivePath extractionDirectory:_extractionDirectory extractionMountDirectory:extractionMountDirectory updatingHostBundlePath:_host.bundlePath minimumDeltaMajorVersion:minimumDeltaMajorVersion decryptionPassword:_decryptionPassword expectingInstallationType:_installationType];
     
     NSError *prevalidationError = nil;
     BOOL success = NO;

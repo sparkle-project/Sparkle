@@ -10,8 +10,9 @@
 #define SUBINARYDELTAAPPLY_H
 
 #import <Foundation/Foundation.h>
+#import "SUBinaryDeltaCommon.h"
 
 @class NSString;
-BOOL applyBinaryDelta(NSString *source, NSString *destination, NSString *patchFile, BOOL verbose, void (^progressCallback)(double), NSError * __autoreleasing *error);
+BOOL applyBinaryDelta(NSString *source, NSString *destination, NSString *patchFile, SUBinaryDeltaMajorVersion minimumMajorVersion, BOOL verbose, void (^progressCallback)(double), NSError * __autoreleasing *error);
 
 #endif
