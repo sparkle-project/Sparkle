@@ -53,7 +53,7 @@ class DeltaUpdate {
         let _ = try? fileManager.removeItem(at: tempApplyToPath)
         
         var applyDiffError: NSError?
-        if !applyBinaryDelta(from.appPath.path, tempApplyToPath.path, archivePath.path, false, { _ in
+        if !applyBinaryDelta(from.appPath.path, tempApplyToPath.path, archivePath.path, SUBinaryDeltaMajorVersionFirstSupported, false, { _ in
         }, &applyDiffError) {
             let _ = try? fileManager.removeItem(at: archivePath)
             throw applyDiffError!

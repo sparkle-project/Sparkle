@@ -91,7 +91,7 @@ static NSString *temporaryDirectory(NSString *base)
     NSError *applyDiffError = nil;
     BOOL appliedDiff = NO;
     if (createdDiff) {
-        if (applyBinaryDelta(sourceDirectory, patchDirectory, diffFile, NO, ^(__unused double progress){}, &applyDiffError)) {
+        if (applyBinaryDelta(sourceDirectory, patchDirectory, diffFile, SUBinaryDeltaMajorVersionFirstSupported, NO, ^(__unused double progress){}, &applyDiffError)) {
             appliedDiff = YES;
             
             if (afterPatchHandler != nil) {
@@ -187,6 +187,49 @@ static NSString *temporaryDirectory(NSString *base)
         XCTAssertTrue([self testDirectoryHashEqualityWithSource:sourceDirectory destination:destinationDirectory]);
     }];
 }
+
+#if SPARKLE_BUILD_LEGACY_DELTA_SUPPORT
+- (void)testMinimumMajorVersion
+{
+    NSFileManager *fileManager = [[NSFileManager alloc] init];
+    NSString *sourceDirectory = temporaryDirectory(@"Sparkle_temp1");
+    NSString *destinationDirectory = temporaryDirectory(@"Sparkle_temp2");
+    XCTAssertNotNil(sourceDirectory);
+    XCTAssertNotNil(destinationDirectory);
+
+    XCTAssertTrue([[NSData dataWithBytes:"before" length:6] writeToFile:[sourceDirectory stringByAppendingPathComponent:@"A"] atomically:YES]);
+    XCTAssertTrue([[NSData dataWithBytes:"after" length:5] writeToFile:[destinationDirectory stringByAppendingPathComponent:@"A"] atomically:YES]);
+
+    BOOL (^applyPatch)(SUBinaryDeltaMajorVersion, SUBinaryDeltaMajorVersion) = ^BOOL(SUBinaryDeltaMajorVersion majorVersion, SUBinaryDeltaMajorVersion minimumMajorVersion) {
+        NSString *diffFile = temporaryFilename(@"Sparkle_diff");
+        NSString *patchDirectory = temporaryDirectory(@"Sparkle_patch");
+        XCTAssertNotNil(diffFile);
+        XCTAssertNotNil(patchDirectory);
+
+        NSError *createDiffError = nil;
+        XCTAssertTrue(createBinaryDelta(sourceDirectory, destinationDirectory, diffFile, majorVersion, SPUDeltaCompressionModeDefault, 0, NO, &createDiffError), @"%@", createDiffError);
+
+        NSError *applyDiffError = nil;
+        BOOL applied = applyBinaryDelta(sourceDirectory, patchDirectory, diffFile, minimumMajorVersion, NO, ^(__unused double progress){}, &applyDiffError);
+        if (!applied) {
+            NSLog(@"Applying binary diff failed with error: %@", applyDiffError);
+        }
+
+        [fileManager removeItemAtPath:diffFile error:nil];
+        [fileManager removeItemAtPath:patchDirectory error:nil];
+        return applied;
+    };
+
+    XCTAssertTrue(applyPatch(SUBinaryDeltaMajorVersion2, SUBinaryDeltaMajorVersionFirstSupported));
+    XCTAssertFalse(applyPatch(SUBinaryDeltaMajorVersion2, SUBinaryDeltaMajorVersion3));
+    XCTAssertTrue(applyPatch(SUBinaryDeltaMajorVersion3, SUBinaryDeltaMajorVersion3));
+    XCTAssertFalse(applyPatch(SUBinaryDeltaMajorVersion3, SUBinaryDeltaMajorVersion4));
+    XCTAssertTrue(applyPatch(SUBinaryDeltaMajorVersion4, SUBinaryDeltaMajorVersion4));
+
+    [fileManager removeItemAtPath:sourceDirectory error:nil];
+    [fileManager removeItemAtPath:destinationDirectory error:nil];
+}
+#endif
 
 - (void)testDifferentlyNamedEmptyDataDiff
 {

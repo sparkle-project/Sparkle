@@ -160,7 +160,7 @@ struct Apply: ParsableCommand {
     
     func run() throws {
         var applyDiffError: NSError?
-        if (!applyBinaryDelta(beforeTree, afterTree, patchFile, verbose, { _ in }, &applyDiffError)) {
+        if (!applyBinaryDelta(beforeTree, afterTree, patchFile, SUBinaryDeltaMajorVersionFirstSupported, verbose, { _ in }, &applyDiffError)) {
             if let error = applyDiffError {
                 fputs("\(error.localizedDescription)\n", stderr)
             } else {
@@ -180,7 +180,7 @@ struct Info: ParsableCommand {
         if let patchFile = patchFile {
             // Print version of patch file
             var header: SPUDeltaArchiveHeader? = nil
-            let archive = SPUDeltaArchiveReadPatchAndHeader(patchFile, &header)
+            let archive = SPUDeltaArchiveReadPatchAndHeader(patchFile, SUBinaryDeltaMajorVersionFirstSupported, &header)
             if let error = archive.error {
                 fputs("Error: Unable to open patch \(patchFile): \(error.localizedDescription)\n", stderr)
                 throw ExitCode(1)
