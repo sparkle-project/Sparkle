@@ -1,0 +1,245 @@
+/* Description text for SUUpdateAlert when the critical update has already been downloaded and ready to install. */
+"%1$@ %2$@ has been downloaded and is ready to use! This is an important update; would you like to install it and relaunch %1$@ now?" = "%1$@ %2$@ gouf erofgelueden an ass prett! Dat ass e wichtegen Update. Wëlls du en elo installéieren an d'App nei starten?";
+
+/* Description text for SUUpdateAlert when the update has already been downloaded and ready to install. */
+"%1$@ %2$@ has been downloaded and is ready to use! Would you like to install it and relaunch %1$@ now?" = "%1$@ %2$@ gouf erofgelueden an ass prett! Wëlls du en elo installéieren an d'App nei starten?";
+
+/* No comment provided by engineer. */
+"%1$@ %2$@ is available but your macOS version is too new for this update. This update only supports up to macOS %3$@." = "%1$@ %2$@ ass disponibel, mee deng macOS-Versioun ass ze nei fir dësen Update. En ënnerstëtzt just Versioune bis macOS %3$@.";
+
+/* No comment provided by engineer. */
+"%1$@ %2$@ is available but your macOS version is too old to install it. At least macOS %3$@ is required." = "%1$@ %2$@ ass disponibel, mee deng macOS-Versioun ass ze al, fir en z'installéieren. Du brauchs op d'mannst macOS %3$@.";
+
+/* Mac is too old and update requires Apple silicon Mac */
+"%1$@ %2$@ is available but this update requires a new Apple silicon Mac." = "%1$@ %2$@ ass disponibel, mee fir dësen Update brauchs de en neie Mac mat Apple-Chip.";
+
+/* No comment provided by engineer. */
+"%1$@ can’t be updated if it’s running from the location it was downloaded to." = "%1$@ kann net aktualiséiert ginn, wann d'App vun do leeft, wou se erofgeluede gouf.";
+
+/* No comment provided by engineer. */
+"%1$@ can’t be updated because it was opened from a read-only or a temporary location." = "%1$@ kann net aktualiséiert ginn, well d'App vun enger Plaz opgemaach gouf, wou een näischt späichere kann oder déi just temporär ass.";
+
+/* No comment provided by engineer. */
+"%@ %@ is currently the newest version available." = "%1$@ %2$@ ass déi neist disponibel Versioun.";
+
+/* No comment provided by engineer. */
+"%@ %@ is currently the newest version available.\n(You are currently running version %@.)" = "%1$@ %2$@ ass déi neist disponibel Versioun.\n(Du benotz am Moment d'Versioun %3$@.)";
+
+/* Description text for SUUpdateAlert when the critical update is downloadable. */
+"%@ %@ is now available—you have %@. This is an important update; would you like to download it now?" = "%1$@ %2$@ ass elo disponibel, du hues %3$@. Dat ass e wichtegen Update. Wëlls du en elo eroflueden?";
+
+/* Description text for SUUpdateAlert when the update is downloadable. */
+"%@ %@ is now available—you have %@. Would you like to download it now?" = "%1$@ %2$@ ass elo disponibel, du hues %3$@. Wëlls du en elo eroflueden?";
+
+/* Description text for SUUpdateAlert when the update informational with no download. */
+"%@ %@ is now available—you have %@. Would you like to learn more about this update on the web?" = "%1$@ %2$@ ass elo disponibel, du hues %3$@. Wëlls du um Internet méi iwwert dësen Update gewuer ginn?";
+
+/* The download progress in a unit of bytes, e.g. 100 KB */
+"%@ downloaded" = "%@ erofgelueden";
+
+/* No comment provided by engineer. */
+"%@ is now updated to version %@!" = "%1$@ gouf op d'Versioun %2$@ aktualiséiert!";
+
+/* No comment provided by engineer. */
+"%@ is now updated!" = "%@ gouf aktualiséiert!";
+
+/* The download progress in units of bytes, e.g. 100 KB of 1,0 MB */
+"%@ of %@" = "%1$@ / %2$@";
+
+/* No comment provided by engineer. */
+"A new version of %@ is available!" = "Eng nei Versioun vun der App %@ ass disponibel!";
+
+/* No comment provided by engineer. */
+"A new version of %@ is ready to install!" = "Eng nei Versioun vun der App %@ ass prett fir z'installéieren!";
+
+/* No comment provided by engineer. */
+"An error occurred while retrieving update information. Please try again later." = "Beim Siche vun Updaten ass e Feeler opgetrueden. Wannechgelift probéier et méi spéit nach eng Kéier.";
+
+/* No comment provided by engineer. */
+"An error occurred while connecting to the installer. Please try again later." = "D'Verbindung mam Installer huet net geklappt. Wannechgelift probéier et méi spéit nach eng Kéier.";
+
+/* No comment provided by engineer. */
+"An error occurred while downloading the update. Please try again later." = "Beim Erofluede vum Update ass e Feeler opgetrueden. Wannechgelift probéier et méi spéit nach eng Kéier.";
+
+/* No comment provided by engineer. */
+"An error occurred while downloading the release notes." = "Beim Erofluede vun den Neiegkeeten ass e Feeler opgetrueden.";
+
+/* No comment provided by engineer. */
+"An error occurred while extracting the archive. Please try again later." = "Beim Entpake vum Archiv ass e Feeler opgetrueden. Wannechgelift probéier et méi spéit nach eng Kéier.";
+
+/* No comment provided by engineer. */
+"An error occurred while launching the installer. Please try again later." = "Beim Opmaache vum Installer ass e Feeler opgetrueden. Wannechgelift probéier et méi spéit nach eng Kéier.";
+
+/* No comment provided by engineer. */
+"An error occurred while parsing the update feed." = "Beim Liese vun den Updateinformatiounen ass e Feeler opgetrueden.";
+
+/* No comment provided by engineer. */
+"An error occurred while running the updater. Please try again later." = "Beim Aktualiséieren ass e Feeler opgetrueden. Wannechgelift probéier et méi spéit nach eng Kéier.";
+
+/* No comment provided by engineer. */
+"An error occurred while starting the installer. Please try again later." = "Beim Starte vum Installer ass e Feeler opgetrueden. Wannechgelift probéier et méi spéit nach eng Kéier.";
+
+/* No comment provided by engineer. */
+"An important update to %@ is ready to install" = "E wichtegen Update fir %@ ass prett fir z'installéieren";
+
+/* No comment provided by engineer. */
+"Application Name" = "Numm vun der App";
+
+/* No comment provided by engineer. */
+"Application Version" = "Versioun vun der App";
+
+/* No comment provided by engineer. */
+"Cancel" = "Ofbriechen";
+
+/* Run generate_progress_tool_localizations.py after updating. */
+"Cancel Update" = "Update ofbriechen";
+
+/* No comment provided by engineer. */
+"Checking for updates…" = "No Updatë sichen…";
+
+/* No comment provided by engineer. */
+"CPU is 64-Bit?" = "CPU mat 64 Bit?";
+
+/* No comment provided by engineer. */
+"CPU Speed (MHz)" = "CPU-Vitess (MHz)";
+
+/* No comment provided by engineer. */
+"CPU Subtype" = "CPU-Ënnertyp";
+
+/* No comment provided by engineer. */
+"CPU Type" = "CPU-Typ";
+
+/* Take care not to overflow the status window. */
+"Downloading update…" = "Update eroflueden…";
+
+/* Take care not to overflow the status window. */
+"Extracting update…" = "Update entpaken…";
+
+/* No comment provided by engineer. */
+"Failed to resume installing update." = "D'Installatioun vum Update konnt net weidergefouert ginn.";
+
+/* No comment provided by engineer. */
+"Install and Relaunch" = "Installéieren an nei starten";
+
+/* Alternate title for 'Remind Me Later' button when downloaded updates can be resumed */
+"Install on Quit" = "Beim Zoumaachen installéieren";
+
+/* Run generate_progress_tool_localizations.py after updating. */
+"Installing update…" = "Update installéieren…";
+
+/* Alternate title for 'Install Update' button when there's no download in RSS feed. */
+"Learn More…" = "Méi gewuer ginn…";
+
+/* No comment provided by engineer. */
+"Mac Model" = "Mac-Modell";
+
+/* No comment provided by engineer. */
+"Memory (MB)" = "Späicher (MB)";
+
+/* No comment provided by engineer. */
+"No" = "Nee";
+
+/* No comment provided by engineer. */
+"Number of CPUs" = "Unzuel vun den CPUen";
+
+/* No comment provided by engineer. */
+"OK" = "OK";
+
+/* No comment provided by engineer. */
+"OS Version" = "OS-Versioun";
+
+/* No comment provided by engineer. */
+"Preferred Language" = "Preferéiert Sprooch";
+
+/* No comment provided by engineer. */
+"Quit %1$@, move it into your Applications folder, relaunch it from there and try again." = "Maach %1$@ zou, réckel d'App an den Dossier „Applikatiounen“, start se vun do nei a probéier et nach eng Kéier.";
+
+/* No comment provided by engineer. */
+"Ready to Install" = "Prett fir z'installéieren";
+
+/* No comment provided by engineer. */
+"Should %1$@ automatically check for updates? You can always check for updates manually from the %1$@ menu." = "Soll %1$@ automatesch no Updatë sichen? Du kanns och ëmmer selwer am Menü vun der App %1$@ no Updatë sichen.";
+
+/* No comment provided by engineer. */
+"The installation failed due to not having permission to write the new update." = "D'Installatioun huet net geklappt, well d'Berechtegung feelt, fir den Update ze schreiwen.";
+
+/* No comment provided by engineer. */
+"The updater failed to start. Please verify you have the latest version of %@ and contact the app developer if the issue still persists. Check the Console logs for more information." = "Den Update konnt net gestart ginn. Kuck wannechgelift, ob s de déi neist Versioun vun der App %@ hues, a mell dech beim Entwéckler, wann de Problem bleift. Méi Informatioune fënns de an de Logs an der App „Console“.";
+
+/* No comment provided by engineer. */
+"The update is improperly signed and could not be validated. Please try again later or contact the app developer." = "Den Update ass net richteg signéiert a konnt net iwwerpréift ginn. Wannechgelift probéier et méi spéit nach eng Kéier oder mell dech beim Entwéckler.";
+
+/* No comment provided by engineer. */
+"The update feed is improperly signed and could not be validated. Please try again later or contact the app developer." = "D'Updateinformatioune sinn net richteg signéiert a konnten net iwwerpréift ginn. Wannechgelift probéier et méi spéit nach eng Kéier oder mell dech beim Entwéckler.";
+
+/* No comment provided by engineer. */
+"The release notes is improperly signed and could not be validated. Please contact the app developer for more information." = "D'Neiegkeete sinn net richteg signéiert a konnten net iwwerpréift ginn. Mell dech beim Entwéckler, fir méi gewuer ze ginn.";
+
+/* No comment provided by engineer. */
+"Unable to Check For Updates" = "D'Sich no Updaten huet net geklappt";
+
+/* No comment provided by engineer. */
+"Update Error!" = "Feeler beim Update!";
+
+/* No comment provided by engineer. */
+"Update Installed" = "Update installéiert";
+
+/* Run generate_progress_tool_localizations.py after updating. */
+"Updating %@" = "%@ gëtt aktualiséiert";
+
+/* No comment provided by engineer. */
+"Use Finder to copy %1$@ to the Applications folder, relaunch it from there, and try again." = "Kopéier %1$@ mam Finder an den Dossier „Applikatiounen“, start d'App vun do nei a probéier et nach eng Kéier.";
+
+/* No comment provided by engineer. */
+"Version History" = "Versiounsverlaf";
+
+/* No comment provided by engineer. */
+"Yes" = "Jo";
+
+/* No comment provided by engineer. */
+"You may need to allow modifications from %1$@ in System Settings under Privacy & Security and App Management to install future updates." = "Fir zukünfteg Updaten z'installéieren, muss de der App %1$@ vläicht Ännerungen erlaben: an de Systemastellungen ënner Dateschutz a Sécherheet an dann App-Management.";
+
+/* No comment provided by engineer. */
+"Your macOS version is too new" = "Deng macOS-Versioun ass ze nei";
+
+/* No comment provided by engineer. */
+"Your macOS version is too old" = "Deng macOS-Versioun ass ze al";
+
+/* Mac is too old and update requires newer hardware */
+"Your Mac is too old" = "Däi Mac ass ze al";
+
+/* Status message shown when the user checks for updates but is already current or the feed doesn't contain any updates. */
+"You’re up to date!" = "Du bass um neiste Stand!";
+
+/* Software Update title/label */
+"Software Update" = "Softwareupdate";
+
+/* Remind Me Later choice for update alert */
+"Remind Me Later" = "Méi spéit erënneren";
+
+/* Skip This Version choice for update alert */
+"Skip This Version" = "Dës Versioun iwwersprangen";
+
+/* Install Update choice for update alert */
+"Install Update" = "Update installéieren";
+
+/* Automatically download and install updates in the future option for update alert */
+"Automatically download and install updates in the future" = "Updaten an Zukunft automatesch eroflueden an installéieren";
+
+/* Check for updates automatically response for update permission dialog */
+"Check Automatically" = "Automatesch sichen";
+
+/* Don't check for updates automatically response for update permission dialog */
+"Don’t Check" = "Net sichen";
+
+/* Title question for update permission dialog */
+"Check for updates automatically?" = "Automatesch no Updatë sichen?";
+
+/* Include anonymous system profile choice for update permission dialog */
+"Include anonymous system profile" = "Anonymt Systemprofil matschécken";
+
+/* Automatically download and install updates choice for update permission dialog */
+"Automatically download and install updates" = "Updaten automatesch eroflueden an installéieren";
+
+/* Anonymous system profile information disclosure for update permission dialog */
+"Anonymous system profile information is used to help us plan future development work. Please contact us if you have any questions about this.\n\nThis is the information that would be sent:" = "D'Informatiounen aus dem anonyme Systemprofil hëllefen eis, d'Weiderentwécklung ze plangen. Mell dech bei eis, wann s de Froen dozou hues.\n\nDës Informatioune géife geschéckt ginn:";
