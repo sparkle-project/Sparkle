@@ -1,14 +1,50 @@
+/* Description text for SUUpdateAlert when the critical update has already been downloaded and ready to install. */
+"%1$@ %2$@ has been downloaded and is ready to use! This is an important update; would you like to install it and relaunch %1$@ now?" = "تم تنزيل %1$@ %2$@ وهو جاهز للاستخدام. هذا تحديث مهم، هل ترغب بتثبيته وإعادة تشغيل %1$@ الآن؟";
+
+/* Description text for SUUpdateAlert when the update has already been downloaded and ready to install. */
+"%1$@ %2$@ has been downloaded and is ready to use! Would you like to install it and relaunch %1$@ now?" = "تم تنزيل %1$@ %2$@ وهو جاهز للاستخدام، هل ترغب بتثبيت التحديث وإعادة تشغيل %1$@ الآن؟";
+
+/* No comment provided by engineer. */
+"%1$@ %2$@ is available but your macOS version is too new for this update. This update only supports up to macOS %3$@." = "يتوفر %1$@ %2$@، لكن إصدار macOS لديك أحدث مما يدعمه هذا التحديث. يدعم هذا التحديث حتى macOS %3$@ فقط.";
+
+/* No comment provided by engineer. */
+"%1$@ %2$@ is available but your macOS version is too old to install it. At least macOS %3$@ is required." = "يتوفر %1$@ %2$@، لكن إصدار macOS لديك أقدم من أن يتم تثبيته عليه. يتطلب التحديث macOS %3$@ على الأقل.";
+
+/* Mac is too old and update requires Apple silicon Mac */
+"%1$@ %2$@ is available but this update requires a new Apple silicon Mac." = "يتوفر %1$@ %2$@، لكن هذا التحديث يتطلب جهاز Mac جديدًا بمعالج Apple silicon.";
+
+/* No comment provided by engineer. */
+"%1$@ can’t be updated if it’s running from the location it was downloaded to." = "لا يمكن تحديث %1$@ أثناء تشغيله من الموقع الذي تم تنزيله إليه.";
+
+/* No comment provided by engineer. */
+"%1$@ can’t be updated because it was opened from a read-only or a temporary location." = "لا يمكن تحديث %1$@ لأنه فُتح من موقع ملف مؤقت أو للقراءة فقط.";
+
 /* No comment provided by engineer. */
 "%@ %@ is currently the newest version available." = "الإصدار %2$@ هو أحدث إصدار متوفر حاليًا لتطبيق %1$@";
+
+/* No comment provided by engineer. */
+"%@ %@ is currently the newest version available.\n(You are currently running version %@.)" = "الإصدار %2$@ هو أحدث إصدار متوفر حاليًا لتطبيق %1$@.\n(أنت تستخدم حاليًا الإصدار %3$@.)";
+
+/* Description text for SUUpdateAlert when the critical update is downloadable. */
+"%@ %@ is now available—you have %@. This is an important update; would you like to download it now?" = "يتوفر الآن %1$@ %2$@، ولديك الإصدار %3$@. هذا تحديث مهم، هل ترغب بتنزيله الآن؟";
+
+/* Description text for SUUpdateAlert when the update is downloadable. */
+"%@ %@ is now available—you have %@. Would you like to download it now?" = "يتوفر الآن %1$@ %2$@، ولديك الإصدار %3$@. هل ترغب بتنزيله الآن؟";
+
+/* Description text for SUUpdateAlert when the update informational with no download. */
+"%@ %@ is now available—you have %@. Would you like to learn more about this update on the web?" = "يتوفر الآن %1$@ %2$@، ولديك الإصدار %3$@. هل ترغب بمعرفة المزيد عن هذا التحديث على الويب؟";
 
 /* The download progress in a unit of bytes, e.g. 100 KB */
 "%@ downloaded" = "تم تنزيل %@";
 
+/* No comment provided by engineer. */
+"%@ is now updated to version %@!" = "تم تحديث %1$@ إلى الإصدار %2$@!";
+
+/* No comment provided by engineer. */
+"%@ is now updated!" = "تم تحديث %@!";
+
 /* The download progress in units of bytes, e.g. 100 KB of 1,0 MB */
 "%@ of %@" = "%1$@ من %2$@";
-
-/* Description text for SUUpdateAlert when the update has already been downloaded and ready to install. */
-"%1$@ %2$@ has been downloaded and is ready to use! Would you like to install it and relaunch %1$@ now?" = "تم تنزيل %1$@ %2$@ وهو جاهز للاستخدام، هل ترغب بتثبيت التحديث وإعادة تشغيل %1$@ الآن؟";
 
 /* No comment provided by engineer. */
 "A new version of %@ is available!" = "يتوفر إصدار جديد من تطبيق %@";
@@ -20,13 +56,37 @@
 "An error occurred while retrieving update information. Please try again later." = "حال خطأ دون الحصول على معلومات حول التحديث، الرجاء المحاولة لاحقًا.";
 
 /* No comment provided by engineer. */
+"An error occurred while connecting to the installer. Please try again later." = "حدث خطأ أثناء الاتصال بالمثبّت، الرجاء المحاولة لاحقًا.";
+
+/* No comment provided by engineer. */
 "An error occurred while downloading the update. Please try again later." = "حدث خطأ أثناء تنزيل التحديث، الرجاء المحاولة لاحقًا.";
+
+/* No comment provided by engineer. */
+"An error occurred while downloading the release notes." = "حدث خطأ أثناء تنزيل ملاحظات الإصدار.";
 
 /* No comment provided by engineer. */
 "An error occurred while extracting the archive. Please try again later." = "حدث خطأ أثناء استخراج الأرشيف، الرجاء المحاولة لاحقًا.";
 
 /* No comment provided by engineer. */
+"An error occurred while launching the installer. Please try again later." = "حدث خطأ أثناء تشغيل المثبّت، الرجاء المحاولة لاحقًا.";
+
+/* No comment provided by engineer. */
 "An error occurred while parsing the update feed." = "حدث خطأ أثناء تحليل المعلومات المزوّدَة حول التحديث.";
+
+/* No comment provided by engineer. */
+"An error occurred while running the updater. Please try again later." = "حدث خطأ أثناء تشغيل المُحدِّث، الرجاء المحاولة لاحقًا.";
+
+/* No comment provided by engineer. */
+"An error occurred while starting the installer. Please try again later." = "حدث خطأ أثناء بدء المثبّت، الرجاء المحاولة لاحقًا.";
+
+/* No comment provided by engineer. */
+"An important update to %@ is ready to install" = "يوجد تحديث مهم لتطبيق %@ جاهز للتثبيت";
+
+/* No comment provided by engineer. */
+"Application Name" = "اسم التطبيق";
+
+/* No comment provided by engineer. */
+"Application Version" = "إصدار التطبيق";
 
 /* No comment provided by engineer. */
 "Cancel" = "إلغاء";
@@ -35,10 +95,64 @@
 "Cancel Update" = "إلغاء التحديث";
 
 /* No comment provided by engineer. */
+"Checking for updates…" = "جارٍ التحقق من وجود تحديثات…";
+
+/* No comment provided by engineer. */
+"CPU is 64-Bit?" = "هل المعالج 64 بت؟";
+
+/* No comment provided by engineer. */
+"CPU Speed (MHz)" = "سرعة المعالج (ميجاهرتز)";
+
+/* No comment provided by engineer. */
+"CPU Subtype" = "النوع الفرعي للمعالج";
+
+/* No comment provided by engineer. */
+"CPU Type" = "نوع المعالج";
+
+/* Take care not to overflow the status window. */
+"Downloading update…" = "يتم تنزيل التحديث…";
+
+/* Take care not to overflow the status window. */
+"Extracting update…" = "يتم استخراج التحديث…";
+
+/* No comment provided by engineer. */
+"Failed to resume installing update." = "فشل استئناف تثبيت التحديث.";
+
+/* No comment provided by engineer. */
 "Install and Relaunch" = "تثبيت وإعادة تشغيل التطبيق";
+
+/* Alternate title for 'Remind Me Later' button when downloaded updates can be resumed */
+"Install on Quit" = "تثبيت عند إغلاق التطبيق";
+
+/* Run generate_progress_tool_localizations.py after updating. */
+"Installing update…" = "يتم تثبيت التحديث…";
+
+/* Alternate title for 'Install Update' button when there's no download in RSS feed. */
+"Learn More…" = "معرفة المزيد…";
+
+/* No comment provided by engineer. */
+"Mac Model" = "طراز Mac";
+
+/* No comment provided by engineer. */
+"Memory (MB)" = "الذاكرة (ميجابايت)";
+
+/* No comment provided by engineer. */
+"No" = "لا";
+
+/* No comment provided by engineer. */
+"Number of CPUs" = "عدد المعالجات";
 
 /* No comment provided by engineer. */
 "OK" = "موافق";
+
+/* No comment provided by engineer. */
+"OS Version" = "إصدار نظام التشغيل";
+
+/* No comment provided by engineer. */
+"Preferred Language" = "اللغة المفضلة";
+
+/* No comment provided by engineer. */
+"Quit %1$@, move it into your Applications folder, relaunch it from there and try again." = "قم بإنهاء %1$@ وانقله إلى مجلد التطبيقات، ثم أعد تشغيله من هناك وحاول مجددًا.";
 
 /* No comment provided by engineer. */
 "Ready to Install" = "جاهز للتثبيت";
@@ -47,7 +161,28 @@
 "Should %1$@ automatically check for updates? You can always check for updates manually from the %1$@ menu." = "هل ترغب في أن يتحقق %1$@ من وجود تحديثات تلقائيًا؟ يمكنك التحقق من وجود تحديثات يدويًا في أي وقت من قائمة %1$@.";
 
 /* No comment provided by engineer. */
+"The installation failed due to not having permission to write the new update." = "فشل التثبيت لعدم وجود إذن بكتابة التحديث الجديد.";
+
+/* No comment provided by engineer. */
+"The updater failed to start. Please verify you have the latest version of %@ and contact the app developer if the issue still persists. Check the Console logs for more information." = "فشل بدء أداة التحديث. الرجاء التأكد من أن لديك أحدث إصدار من %@، والتواصل مع مطور التطبيق إذا استمرت المشكلة. راجع سجلات وحدة التحكم لمزيد من المعلومات.";
+
+/* No comment provided by engineer. */
+"The update is improperly signed and could not be validated. Please try again later or contact the app developer." = "تعذر التحقق من التحديث لأن توقيعه غير صالح. الرجاء المحاولة لاحقًا أو التواصل مع مطور التطبيق.";
+
+/* No comment provided by engineer. */
+"The update feed is improperly signed and could not be validated. Please try again later or contact the app developer." = "تعذر التحقق من موجز التحديثات لأن توقيعه غير صالح. حاول لاحقًا أو تواصل مع مطور التطبيق.";
+
+/* No comment provided by engineer. */
+"The release notes is improperly signed and could not be validated. Please contact the app developer for more information." = "تعذر التحقق من ملاحظات الإصدار لأن توقيعها غير صالح. تواصل مع مطور التطبيق لمزيد من المعلومات.";
+
+/* No comment provided by engineer. */
+"Unable to Check For Updates" = "تعذر التحقق من وجود تحديثات";
+
+/* No comment provided by engineer. */
 "Update Error!" = "حدث خطأ أثناء التحديث";
+
+/* No comment provided by engineer. */
+"Update Installed" = "تم تثبيت التحديث";
 
 /* Run generate_progress_tool_localizations.py after updating. */
 "Updating %@" = "تحديث %@";
@@ -55,11 +190,32 @@
 /* No comment provided by engineer. */
 "Use Finder to copy %1$@ to the Applications folder, relaunch it from there, and try again." = "انقل %1$@ إلى مجلد التطبيقات وأعد تشغيله من هناك ثم حاول مجددًا.";
 
+/* No comment provided by engineer. */
+"Version History" = "سجل الإصدارات";
+
+/* No comment provided by engineer. */
+"Yes" = "نعم";
+
+/* No comment provided by engineer. */
+"You may need to allow modifications from %1$@ in System Settings under Privacy & Security and App Management to install future updates." = "قد تحتاج إلى السماح بالتعديلات من %1$@ في إعدادات النظام ضمن الخصوصية والأمن ثم إدارة التطبيقات لتثبيت التحديثات المستقبلية.";
+
+/* No comment provided by engineer. */
+"Your macOS version is too new" = "إصدار macOS لديك أحدث من اللازم";
+
+/* No comment provided by engineer. */
+"Your macOS version is too old" = "إصدار macOS لديك أقدم من اللازم";
+
+/* Mac is too old and update requires newer hardware */
+"Your Mac is too old" = "جهاز Mac لديك أقدم من اللازم";
+
+/* Status message shown when the user checks for updates but is already current or the feed doesn't contain any updates. */
+"You’re up to date!" = "لديك أحدث إصدار!";
+
 /* Software Update title/label */
-"Software Update" = "محدث البرنامج";
+"Software Update" = "تحديث البرنامج";
 
 /* Remind Me Later choice for update alert */
-"Remind Me Later" = "تذكيري لاحقًا";
+"Remind Me Later" = "ذكّرني لاحقًا";
 
 /* Skip This Version choice for update alert */
 "Skip This Version" = "تخطي هذا الإصدار";
@@ -83,7 +239,7 @@
 "Include anonymous system profile" = "تضمين تقرير عن النظام دون ذكر معلومات عن المستخدم";
 
 /* Automatically download and install updates choice for update permission dialog */
-"Automatically download and install updates" = "تنزيل التحديثات وتثبيتها تلقائيًا في المست";
+"Automatically download and install updates" = "تنزيل التحديثات وتثبيتها تلقائيًا";
 
 /* Anonymous system profile information disclosure for update permission dialog */
-"Anonymous system profile information is used to help us plan future development work. Please contact us if you have any questions about this.\n\nThis is the information that would be sent:" = "Anonymous system profile information is used to help us plan future development work. Please contact us if you have any questions about this.\n\nThis is the information that would be sent:";
+"Anonymous system profile information is used to help us plan future development work. Please contact us if you have any questions about this.\n\nThis is the information that would be sent:" = "تُستخدم معلومات النظام المجهولة الهوية لمساعدتنا في التخطيط لأعمال التطوير المستقبلية. الرجاء التواصل معنا إذا كانت لديك أي أسئلة حول هذا الأمر.\n\nهذه هي المعلومات التي سيتم إرسالها:";
