@@ -12,6 +12,7 @@
 static NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *const SPUInstallerProgressLocalizedStringsTable = @{
     @"ar": @{
         @"Cancel Update": @"إلغاء التحديث",
+        @"Installing update…": @"يتم تثبيت التحديث…",
         @"Updating %@": @"تحديث %@",
     },
     @"ca": @{
