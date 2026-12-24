@@ -2176,6 +2176,22 @@ static NSString *temporaryDirectory(NSString *base)
     XCTAssertFalse(success);
 }
 
+- (void)testNonCodeSignatureExtendedAttributeWithCodeSignaturePrefix
+{
+    BOOL success = [self createAndApplyPatchWithBeforeDiffHandler:^(NSFileManager *__unused fileManager, NSString *sourceDirectory, NSString *destinationDirectory) {
+        NSString *sourceFile = [sourceDirectory stringByAppendingPathComponent:@"A"];
+        NSString *destinationFile = [destinationDirectory stringByAppendingPathComponent:@"A"];
+        
+        XCTAssertTrue([[NSData data] writeToFile:sourceFile atomically:YES]);
+        XCTAssertTrue([[NSData dataWithBytes:"loltest" length:7] writeToFile:destinationFile atomically:YES]);
+        
+        // This is a prefix of Apple's code signing extended attribute names, but is not one itself
+        const char xattrValue[] = "hello";
+        XCTAssertEqual(0, setxattr([sourceFile fileSystemRepresentation], "com.apple.cs.Code", xattrValue, sizeof(xattrValue), 0, XATTR_CREATE));
+    } afterDiffHandler:nil afterPatchHandler:nil];
+    XCTAssertTrue(success);
+}
+
 - (void)testCreatingPatchWithCustomIconInBeforeTree
 {
     BOOL success = [self createAndApplyPatchWithBeforeDiffHandler:^(NSFileManager *__unused fileManager, NSString *sourceDirectory, NSString *destinationDirectory) {
