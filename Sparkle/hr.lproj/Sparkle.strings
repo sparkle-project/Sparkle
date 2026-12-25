@@ -1,17 +1,17 @@
 /* Description text for SUUpdateAlert when the critical update has already been downloaded and ready to install. */
-"%1$@ %2$@ has been downloaded and is ready to use! This is an important update; would you like to install it and relaunch %1$@ now?" = "%1$@ %2$@ je preuzeta i spremna za upotrebu! Ovo je važna nadogradnja. Želiš li je sada instalirati, te ponovo pokrenuti %1$@?";
+"%1$@ %2$@ has been downloaded and is ready to use! This is an important update; would you like to install it and relaunch %1$@ now?" = "Aplikacija %1$@ %2$@ je preuzeta i spremna za upotrebu! Ovo je važna nadogradnja. Želiš li je sada instalirati, te ponovo pokrenuti %1$@?";
 
 /* Description text for SUUpdateAlert when the update has already been downloaded and ready to install. */
-"%1$@ %2$@ has been downloaded and is ready to use! Would you like to install it and relaunch %1$@ now?" = "%1$@ %2$@ je preuzeta i spremna za upotrebu! Želiš li je sada instalirati, te ponovo pokrenuti %1$@?";
+"%1$@ %2$@ has been downloaded and is ready to use! Would you like to install it and relaunch %1$@ now?" = "Aplikacija %1$@ %2$@ je preuzeta i spremna za upotrebu! Želiš li je sada instalirati, te ponovo pokrenuti %1$@?";
 
 /* No comment provided by engineer. */
-"%1$@ %2$@ is available but your macOS version is too new for this update. This update only supports up to macOS %3$@." = "%1$@ %2$@ je dostupna, ali je tvoja macOS verzija previše nova za ovo aktualiziranje. Ovo aktualiziranje podržava samo verzije do macOS %3$@.";
+"%1$@ %2$@ is available but your macOS version is too new for this update. This update only supports up to macOS %3$@." = "Aplikacija %1$@ %2$@ je dostupna, ali je tvoja macOS verzija previše nova za ovo aktualiziranje. Ovo aktualiziranje podržava samo verzije do macOS %3$@.";
 
 /* No comment provided by engineer. */
-"%1$@ %2$@ is available but your macOS version is too old to install it. At least macOS %3$@ is required." = "%1$@ %2$@ je dostupna, ali je tvoja macOS verzija prestara za instaliranje ove verzije. Potrebna je verzija macOS sustava %3$@ ili novija.";
+"%1$@ %2$@ is available but your macOS version is too old to install it. At least macOS %3$@ is required." = "Aplikacija %1$@ %2$@ je dostupna, ali je tvoja macOS verzija prestara za instaliranje ove verzije. Potrebna je verzija macOS sustava %3$@ ili novija.";
 
 /* Mac is too old and update requires Apple silicon Mac */
-"%1$@ %2$@ is available but this update requires a new Apple silicon Mac." = "%1$@ %2$@ je dostupna, ali ovo aktualiziranje zahtijeva noviji Mac s Apple Silicon čipom.";
+"%1$@ %2$@ is available but this update requires a new Apple silicon Mac." = "Aplikacija %1$@ %2$@ je dostupna, ali ovo aktualiziranje zahtijeva noviji Mac s Apple Silicon čipom.";
 
 /* No comment provided by engineer. */
 "%1$@ can’t be updated if it’s running from the location it was downloaded to." = "%1$@ se ne može aktualizirati ako se pokreće s lokacije na koju je preuzeta.";
@@ -20,28 +20,28 @@
 "%1$@ can’t be updated because it was opened from a read-only or a temporary location." = "%1$@ se ne može aktualizirati, jer je pokrenuta s lokacije bez prava pisanja ili sprivremene lokacije.";
 
 /* No comment provided by engineer. */
-"%@ %@ is currently the newest version available." = "%@ %@ je trenutačno najnovija dostupna verzija.";
+"%@ %@ is currently the newest version available." = "Aplikacija %@ %@ je trenutačno najnovija dostupna verzija.";
 
 /* No comment provided by engineer. */
-"%@ %@ is currently the newest version available.\n(You are currently running version %@.)" = "%@ %@ je trenutačno najnovija dostupna verzija.\n(Trenutačno pokrećeš verziju %@.)";
+"%@ %@ is currently the newest version available.\n(You are currently running version %@.)" = "Aplikacija %@ %@ je trenutačno najnovija dostupna verzija.\n(Trenutačno pokrećeš verziju %@.)";
 
 /* Description text for SUUpdateAlert when the critical update is downloadable. */
-"%@ %@ is now available—you have %@. This is an important update; would you like to download it now?" = "%@ %@ sada je dostupna. Ti koristiš verziju %@. Ovo je važna nadogradnja. Želiš li je sada preuzeti?";
+"%@ %@ is now available—you have %@. This is an important update; would you like to download it now?" = "Aplikacija %@ %@ sada je dostupna. Ti koristiš verziju %@. Ovo je važna nadogradnja. Želiš li je sada preuzeti?";
 
 /* Description text for SUUpdateAlert when the update is downloadable. */
-"%@ %@ is now available—you have %@. Would you like to download it now?" = "%@ %@ je sada dostupna. Ti koristiš verziju %@. Želiš li je sada preuzeti?";
+"%@ %@ is now available—you have %@. Would you like to download it now?" = "Aplikacija %@ %@ je sada dostupna. Ti koristiš verziju %@. Želiš li je sada preuzeti?";
 
 /* Description text for SUUpdateAlert when the update informational with no download. */
-"%@ %@ is now available—you have %@. Would you like to learn more about this update on the web?" = "%@ %@ je sada dostupna. Ti koristiš verziju %@. Želiš li saznati više o ovoj nadogradnji na našim web-stranicama?";
+"%@ %@ is now available—you have %@. Would you like to learn more about this update on the web?" = "Aplikacija %@ %@ je sada dostupna. Ti koristiš verziju %@. Želiš li saznati više o ovoj nadogradnji na našim web-stranicama?";
 
 /* The download progress in a unit of bytes, e.g. 100 KB */
 "%@ downloaded" = "%@ preuzeto";
 
 /* No comment provided by engineer. */
-"%@ is now updated to version %@!" = "%1$@ je sada aktualizirana na verziju %2$@!";
+"%@ is now updated to version %@!" = "Aplikacija %1$@ je sada aktualizirana na verziju %2$@!";
 
 /* No comment provided by engineer. */
-"%@ is now updated!" = "%@ je sada aktualizirana!";
+"%@ is now updated!" = "Aplikacija %@ je sada aktualizirana!";
 
 /* The download progress in units of bytes, e.g. 100 KB of 1,0 MB */
 "%@ of %@" = "%@ od %@";
@@ -95,7 +95,7 @@
 "Cancel Update" = "Prekini aktualiziranje";
 
 /* No comment provided by engineer. */
-"Checking for updates…" = "Provjera nadogradnji …";
+"Checking for updates…" = "Traženje nadogradnji …";
 
 /* No comment provided by engineer. */
 "CPU is 64-Bit?" = "Je li CPU 64-bitni?";
@@ -182,7 +182,7 @@
 "Update Error!" = "Greška aktualiziranja!";
 
 /* No comment provided by engineer. */
-"Update Installed" = "Nadogrdnja je instalirana";
+"Update Installed" = "Nadogradnja je instalirana";
 
 /* Run generate_progress_tool_localizations.py after updating. */
 "Updating %@" = "%@ se aktualizira";
