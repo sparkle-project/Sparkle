@@ -98,6 +98,11 @@ static NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *const S
         @"Installing update…": @"설치 중…",
         @"Updating %@": @"%@ 업데이트 중",
     },
+    @"lb": @{
+        @"Cancel Update": @"Update ofbriechen",
+        @"Installing update…": @"Update installéieren…",
+        @"Updating %@": @"%@ gëtt aktualiséiert",
+    },
     @"nb": @{
         @"Cancel Update": @"Avbryt oppdateringen",
         @"Installing update…": @"Installerer oppdateringen…",
