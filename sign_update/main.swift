@@ -8,6 +8,7 @@
 
 import Foundation
 import Security
+import CryptoKit
 import ArgumentParser
 
 func printJSON(_ object: [String: Any]) throws {
@@ -58,6 +59,18 @@ func decodeBase64Signature(_ base64Signature: String) throws -> Data {
     return signatureData
 }
 
+func verifySHA512Digest(_ base64Digest: String, data dataToVerify: Data) throws {
+    guard let digestData = Data(base64Encoded: base64Digest, options: .ignoreUnknownCharacters) else {
+        print("Error: failed to decode base64 SHA-512 digest: \(base64Digest)")
+        throw ExitCode.failure
+    }
+
+    guard digestData == Data(SHA512.hash(data: dataToVerify)) else {
+        print("Error: failed to pass SHA-512 digest verification.")
+        throw ExitCode.failure
+    }
+}
+
 struct SignUpdate: ParsableCommand {
     static let programName = "sign_update"
     
@@ -66,6 +79,9 @@ struct SignUpdate: ParsableCommand {
 
     @Flag(help: ArgumentHelp("Verify that the file is signed correctly. If this is set, a second argument <verify-signature> denoting the signature must be passed after the <update-path>.", valueName: "verify"))
     var verify: Bool = false
+    
+    @Option(help: ArgumentHelp("Verify that the SHA-512 digest of the file matches the base64 encoded <sha512-digest>. This can be used on its own or together with --verify.", valueName: "sha512-digest"))
+    var verifyDigest: String?
     
     @Option(name: [.customShort("f"), .customLong("key-file")], help: ArgumentHelp("Path to the file containing the private keys exported by generate_keys. '-' can be used to echo the private keys from a 'secret' environment variable to the standard input stream. For example: echo \"$PRIVATE_KEY_SECRET\" | ./\(programName) --key-file -", valueName: "private-key-file"))
     var privateKeyFile: String?
@@ -140,18 +156,30 @@ struct SignUpdate: ParsableCommand {
             throw ValidationError("Both --key-file <private-key-file> and -s <private-key> options cannot be provided.")
         }
 
-        guard !dump || (!printOnlySignature && !verify) else {
-            throw ValidationError("--dump option cannot be provided together with -p or --verify.")
+        guard !dump || (!printOnlySignature && !verify && verifyDigest == nil) else {
+            throw ValidationError("--dump option cannot be provided together with -p, --verify, or --verify-digest.")
         }
 
         guard !dump || !self.filePathIsFeed else {
             throw ValidationError("--dump option is not supported for signing appcast feeds, which have their signatures embedded.")
         }
 
-        guard !inlineSignatures || (!printOnlySignature && !dump && !verify && !self.filePathIsFeed && !self.filePathIsReleaseNotes) else {
+        guard !inlineSignatures || (!printOnlySignature && !dump && !verify && verifyDigest == nil && !self.filePathIsFeed && !self.filePathIsReleaseNotes) else {
             throw ValidationError("-i option can only be provided when signing an update archive without --dump or -p.")
         }
 
+        guard verifyDigest == nil || !self.filePathIsFeed else {
+            throw ValidationError("--verify-digest option is not supported for appcast feeds.")
+        }
+        
+        guard verifyDigest == nil || !printOnlySignature else {
+            throw ValidationError("Both --verify-digest and -p options cannot be provided.")
+        }
+        
+        guard verifyDigest == nil || verify || verifySignature == nil else {
+            throw ValidationError("<verify-signature> must not be passed with --verify-digest unless --verify is also passed.")
+        }
+        
         guard !verify || verifySignature != nil || self.filePathIsFeed else {
             throw ValidationError("<verify-signature> must be passed as a second argument after <file-path> if --verify is passed.")
         }
@@ -166,6 +194,17 @@ struct SignUpdate: ParsableCommand {
     }
     
     func run() throws {
+        let fileURL = URL(fileURLWithPath: filePath, isDirectory: false).resolvingSymlinksInPath()
+    
+        let data = try Data.init(contentsOf: fileURL, options: .mappedIfSafe)
+
+        if let verifyDigest {
+            try verifySHA512Digest(verifyDigest, data: data)
+            guard verify else {
+                return
+            }
+        }
+
         let keys: SigningKeys
 
         if let privateKey = privateKey?.trimmingCharacters(in: .whitespacesAndNewlines) {
@@ -191,9 +230,6 @@ struct SignUpdate: ParsableCommand {
             fputs("Warning: The -p option is deprecated. Please use --dump instead.\n", stderr)
         }
 
-        let fileURL = URL(fileURLWithPath: filePath, isDirectory: false).resolvingSymlinksInPath()
-    
-        let data = try Data.init(contentsOf: fileURL, options: .mappedIfSafe)
         if verify {
             // Verify the signature
             
