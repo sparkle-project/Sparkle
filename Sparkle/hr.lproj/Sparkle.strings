@@ -1,21 +1,3 @@
-/* No comment provided by engineer. */
-"%@ %@ is currently the newest version available." = "%1$@ %2$@ je trenutačno najnovija dostupna verzija.";
-
-/* No comment provided by engineer. */
-"%@ %@ is currently the newest version available.\n(You are currently running version %@.)" = "%1$@ %2$@ je trenutačno najnovija dostupna verzija.\n(Trenutačno pokrećeš verziju %3$@.)";
-
-/* Description text for SUUpdateAlert when the update is downloadable. */
-"%@ %@ is now available—you have %@. Would you like to download it now?" = "%1$@ %2$@ je sada dostupna. Ti koristiš verziju %3$@. Želiš li je sada preuzeti?";
-
-/* Description text for SUUpdateAlert when the update informational with no download. */
-"%@ %@ is now available—you have %@. Would you like to learn more about this update on the web?" = "%1$@ %2$@ je sada dostupna. Ti koristiš verziju %3$@. Želiš li saznati više o ovoj nadogradnji na našim web-stranicama?";
-
-/* The download progress in a unit of bytes, e.g. 100 KB */
-"%@ downloaded" = "%@ preuzeto";
-
-/* The download progress in units of bytes, e.g. 100 KB of 1,0 MB */
-"%@ of %@" = "%1$@ od %2$@";
-
 /* Description text for SUUpdateAlert when the critical update has already been downloaded and ready to install. */
 "%1$@ %2$@ has been downloaded and is ready to use! This is an important update; would you like to install it and relaunch %1$@ now?" = "%1$@ %2$@ je preuzeta i spremna za upotrebu! Ovo je važna nadogradnja. Želiš li je sada instalirati, te ponovo pokrenuti %1$@?";
 
@@ -23,37 +5,109 @@
 "%1$@ %2$@ has been downloaded and is ready to use! Would you like to install it and relaunch %1$@ now?" = "%1$@ %2$@ je preuzeta i spremna za upotrebu! Želiš li je sada instalirati, te ponovo pokrenuti %1$@?";
 
 /* No comment provided by engineer. */
-"%1$@ can’t be updated because it was opened from a read-only or a temporary location." = "%1$@ nije moguće aktualizirati, jer je pokrenuta s lokacije bez korisničkih prava pisanja, npr. dmg.";
+"%1$@ %2$@ is available but your macOS version is too new for this update. This update only supports up to macOS %3$@." = "%1$@ %2$@ je dostupna, ali je tvoja macOS verzija previše nova za ovo aktualiziranje. Ovo aktualiziranje podržava samo verzije do macOS %3$@.";
 
 /* No comment provided by engineer. */
-"A new version of %@ is available!" = "Dostupna je nova verzija za %@!";
+"%1$@ %2$@ is available but your macOS version is too old to install it. At least macOS %3$@ is required." = "%1$@ %2$@ je dostupna, ali je tvoja macOS verzija prestara za instaliranje ove verzije. Potrebna je verzija macOS sustava %3$@ ili novija.";
+
+/* Mac is too old and update requires Apple silicon Mac */
+"%1$@ %2$@ is available but this update requires a new Apple silicon Mac." = "%1$@ %2$@ je dostupna, ali ovo aktualiziranje zahtijeva noviji Mac s Apple Silicon čipom.";
 
 /* No comment provided by engineer. */
-"A new version of %@ is ready to install!" = "Nova verzija za %@ je spremna za instaliranje!";
+"%1$@ can’t be updated if it’s running from the location it was downloaded to." = "%1$@ se ne može aktualizirati ako se pokreće s lokacije na koju je preuzeta.";
 
 /* No comment provided by engineer. */
-"An error occurred while retrieving update information. Please try again later." = "Dogodila se greška u dohvaćanju informacija o nadogradnji. Pokušaj kasnije ponovo.";
+"%1$@ can’t be updated because it was opened from a read-only or a temporary location." = "%1$@ se ne može aktualizirati, jer je pokrenuta s lokacije bez prava pisanja ili sprivremene lokacije.";
+
+/* No comment provided by engineer. */
+"%@ %@ is currently the newest version available." = "%@ %@ je trenutačno najnovija dostupna verzija.";
+
+/* No comment provided by engineer. */
+"%@ %@ is currently the newest version available.\n(You are currently running version %@.)" = "%@ %@ je trenutačno najnovija dostupna verzija.\n(Trenutačno pokrećeš verziju %@.)";
+
+/* Description text for SUUpdateAlert when the critical update is downloadable. */
+"%@ %@ is now available—you have %@. This is an important update; would you like to download it now?" = "%@ %@ sada je dostupna. Ti koristiš verziju %@. Ovo je važna nadogradnja. Želiš li je sada preuzeti?";
+
+/* Description text for SUUpdateAlert when the update is downloadable. */
+"%@ %@ is now available—you have %@. Would you like to download it now?" = "%@ %@ je sada dostupna. Ti koristiš verziju %@. Želiš li je sada preuzeti?";
+
+/* Description text for SUUpdateAlert when the update informational with no download. */
+"%@ %@ is now available—you have %@. Would you like to learn more about this update on the web?" = "%@ %@ je sada dostupna. Ti koristiš verziju %@. Želiš li saznati više o ovoj nadogradnji na našim web-stranicama?";
+
+/* The download progress in a unit of bytes, e.g. 100 KB */
+"%@ downloaded" = "%@ preuzeto";
+
+/* No comment provided by engineer. */
+"%@ is now updated to version %@!" = "%1$@ je sada aktualizirana na verziju %2$@!";
+
+/* No comment provided by engineer. */
+"%@ is now updated!" = "%@ je sada aktualizirana!";
+
+/* The download progress in units of bytes, e.g. 100 KB of 1,0 MB */
+"%@ of %@" = "%@ od %@";
+
+/* No comment provided by engineer. */
+"A new version of %@ is available!" = "Dostupna je nova %@ verzija!";
+
+/* No comment provided by engineer. */
+"A new version of %@ is ready to install!" = "Nova %@ verzija je spremna za instaliranje!";
+
+/* No comment provided by engineer. */
+"An error occurred while retrieving update information. Please try again later." = "Dogodila se greška prilikom dohvaćanja informacija o nadogradnji. Pokušaj kasnije ponovo.";
+
+/* No comment provided by engineer. */
+"An error occurred while connecting to the installer. Please try again later." = "Dogodila se greška prilikom povezivanja s instalicijskim programom. Pokušaj kasnije ponovo.";
 
 /* No comment provided by engineer. */
 "An error occurred while downloading the update. Please try again later." = "Dogodila se greška prilikom preuzimanja nadogradnje. Pokušaj kasnije ponovo.";
 
 /* No comment provided by engineer. */
-"An error occurred while extracting the archive. Please try again later." = "Dogodila se greška prilikom raspakiranja arhive. Pokušaj kasnije ponovo.";
+"An error occurred while downloading the release notes." = "Dogodila se greška prilikom preuzimanja bilježaka o izdanju.";
 
 /* No comment provided by engineer. */
-"An error occurred while parsing the update feed." = "Dogodila se greška prilikom obrađivanja nadogradnje.";
+"An error occurred while extracting the archive. Please try again later." = "Dogodila se greška prilikom raspakiravanja arhive. Pokušaj kasnije ponovo.";
+
+/* No comment provided by engineer. */
+"An error occurred while launching the installer. Please try again later." = "Dogodila se greška prilikom pokretanja instalicijskog programa. Pokušaj kasnije ponovo.";
+
+/* No comment provided by engineer. */
+"An error occurred while parsing the update feed." = "Dogodila se greška prilikom obrađivanja sažetka nadogradnje.";
+
+/* No comment provided by engineer. */
+"An error occurred while running the updater. Please try again later." = "Dogodila se greška tijekom aktualiziranja. Pokušaj kasnije ponovo.";
+
+/* No comment provided by engineer. */
+"An error occurred while starting the installer. Please try again later." = "Dogodila se greška prilikom pokretanja aktualiziranja. Pokušaj kasnije ponovo.";
 
 /* No comment provided by engineer. */
 "An important update to %@ is ready to install" = "Važna nadogradnja za %@ je spremna za instaliranje";
 
 /* No comment provided by engineer. */
-"Cancel" = "Odustani";
+"Application Name" = "Ime aplikacije";
+
+/* No comment provided by engineer. */
+"Application Version" = "Verzija aplikacije";
+
+/* No comment provided by engineer. */
+"Cancel" = "Prekini";
 
 /* Run generate_progress_tool_localizations.py after updating. */
 "Cancel Update" = "Prekini aktualiziranje";
 
 /* No comment provided by engineer. */
 "Checking for updates…" = "Provjera nadogradnji …";
+
+/* No comment provided by engineer. */
+"CPU is 64-Bit?" = "Je li CPU 64-bitni?";
+
+/* No comment provided by engineer. */
+"CPU Speed (MHz)" = "Brzina CPU-a (MHz)";
+
+/* No comment provided by engineer. */
+"CPU Subtype" = "Podvrsta CPU-a";
+
+/* No comment provided by engineer. */
+"CPU Type" = "Vrsta CPU-a";
 
 /* Take care not to overflow the status window. */
 "Downloading update…" = "Preuzimanje nadogradnje …";
@@ -62,7 +116,13 @@
 "Extracting update…" = "Raspakiravanje nadogradnje …";
 
 /* No comment provided by engineer. */
+"Failed to resume installing update." = "Nastavljanje instaliranja nadogradnje nije uspjelo.";
+
+/* No comment provided by engineer. */
 "Install and Relaunch" = "Instaliraj i ponovo pokreni";
+
+/* Alternate title for 'Remind Me Later' button when downloaded updates can be resumed */
+"Install on Quit" = "Instaliraj pri zatvaranju aplikacije";
 
 /* Run generate_progress_tool_localizations.py after updating. */
 "Installing update…" = "Instaliranje nadogradnje …";
@@ -71,22 +131,82 @@
 "Learn More…" = "Saznaj više …";
 
 /* No comment provided by engineer. */
-"OK" = "OK";
+"Mac Model" = "Mac model";
+
+/* No comment provided by engineer. */
+"Memory (MB)" = "Memorija (MB)";
+
+/* No comment provided by engineer. */
+"No" = "Ne";
+
+/* No comment provided by engineer. */
+"Number of CPUs" = "Broj CPU-ova";
+
+/* No comment provided by engineer. */
+"OK" = "U redu";
+
+/* No comment provided by engineer. */
+"OS Version" = "OS verzija";
+
+/* No comment provided by engineer. */
+"Preferred Language" = "Preferirani jezik";
+
+/* No comment provided by engineer. */
+"Quit %1$@, move it into your Applications folder, relaunch it from there and try again." = "Zatvori %1$@, premjesti aplikaciju u mapu „Aplikacije”. Pokreni je ponovo iz te mape i pokušaj ponovo.";
 
 /* No comment provided by engineer. */
 "Ready to Install" = "Spremno za instaliranje";
 
 /* No comment provided by engineer. */
-"Should %1$@ automatically check for updates? You can always check for updates manually from the %1$@ menu." = "Želiš li da %1$@ automatski provjerava nadogradnje? Nadogradnje možeš i ručno provjeriti u %1$@ izborniku.";
+"Should %1$@ automatically check for updates? You can always check for updates manually from the %1$@ menu." = "Želiš li da %1$@ automatski traži nadogradnje? Nadogradnje možeš i ručno tražiti u %1$@ izborniku.";
 
 /* No comment provided by engineer. */
-"Update Error!" = "Greška prilikom aktualiziranja!";
+"The installation failed due to not having permission to write the new update." = "Instalacija nije uspjela jer nemaš dozvolu za zapisivanje nove nadogradnje.";
+
+/* No comment provided by engineer. */
+"The updater failed to start. Please verify you have the latest version of %@ and contact the app developer if the issue still persists. Check the Console logs for more information." = "Pokretanje programa za aktualiziranje nije uspjelo. Provjeri imaš li najnoviju verziju aplikacije %@. Ako se problem i dalje pojavljuje, obrati se programeru aplikacije. Više informacija potraži u zapisima konzole.";
+
+/* No comment provided by engineer. */
+"The update is improperly signed and could not be validated. Please try again later or contact the app developer." = "Nadogradnja nije ispravno potpisana i ne može se provjeriti. Pokušaj kasnije ponovo ili se obrati programeru aplikacije.";
+
+/* No comment provided by engineer. */
+"The update feed is improperly signed and could not be validated. Please try again later or contact the app developer." = "Sažetak nadogradnje nije ispravno potpisan i ne može se provjeriti. Pokušaj kasnije ponovo ili se obrati programeru aplikacije.";
+
+/* No comment provided by engineer. */
+"The release notes is improperly signed and could not be validated. Please contact the app developer for more information." = "Sažetak nadogradnje nije ispravno potpisan i ne može se provjeriti. Obrati programeru aplikacije.";
+
+/* No comment provided by engineer. */
+"Unable to Check For Updates" = "Nije moguće tražiti nadogradnje";
+
+/* No comment provided by engineer. */
+"Update Error!" = "Greška aktualiziranja!";
+
+/* No comment provided by engineer. */
+"Update Installed" = "Nadogrdnja je instalirana";
 
 /* Run generate_progress_tool_localizations.py after updating. */
 "Updating %@" = "%@ se aktualizira";
 
 /* No comment provided by engineer. */
 "Use Finder to copy %1$@ to the Applications folder, relaunch it from there, and try again." = "Kopiraj %1$@ u mapu Aplikacije, pokreni je odande i pokušaj ponovo.";
+
+/* No comment provided by engineer. */
+"Version History" = "Povijest verzija";
+
+/* No comment provided by engineer. */
+"Yes" = "Da";
+
+/* No comment provided by engineer. */
+"You may need to allow modifications from %1$@ in System Settings under Privacy & Security and App Management to install future updates." = "Za instaliranje budućih nadogradnji ćeš možda morati dozvoiti aplikaciji %1$@ promjene u postavkama sustava, u odjeljku Privatnost i sigurnost > Upravljanje aplikacijama.";
+
+/* No comment provided by engineer. */
+"Your macOS version is too new" = "Tvoja je macOS verzija previše nova.";
+
+/* No comment provided by engineer. */
+"Your macOS version is too old" = "Tvoja je macOS verzija prestara";
+
+/* Mac is too old and update requires newer hardware */
+"Your Mac is too old" = "Tvoj je Mac prestar";
 
 /* Status message shown when the user checks for updates but is already current or the feed doesn't contain any updates. */
 "You’re up to date!" = "Koristiš najnoviju verziju!";
@@ -98,7 +218,7 @@
 "Remind Me Later" = "Podsjeti me kasnije";
 
 /* Skip This Version choice for update alert */
-"Skip This Version" = "Zanemari ovu verziju";
+"Skip This Version" = "Preskoči ovu verziju";
 
 /* Install Update choice for update alert */
 "Install Update" = "Instaliraj nadogradnju";
@@ -107,19 +227,19 @@
 "Automatically download and install updates in the future" = "Ubuduće preuzmi i instaliraj nadogradnje automatski";
 
 /* Check for updates automatically response for update permission dialog */
-"Check Automatically" = "Provjeri automatski";
+"Check Automatically" = "Traži automatski";
 
 /* Don't check for updates automatically response for update permission dialog */
-"Don’t Check" = "Nemoj provjeravati";
+"Don’t Check" = "Nemoj tražiti";
 
 /* Title question for update permission dialog */
-"Check for updates automatically?" = "Automatski provjeriti nadogradnje?";
+"Check for updates automatically?" = "Automatski tražiti nadogradnje?";
 
 /* Include anonymous system profile choice for update permission dialog */
-"Include anonymous system profile" = "Uključi anonimizirane podatke o profilu sustava";
+"Include anonymous system profile" = "Uključi anonimizirane podatke profila sustava";
 
 /* Automatically download and install updates choice for update permission dialog */
-"Automatically download and install updates" = "Preuzmi i instaliraj nadogradnje automatski";
+"Automatically download and install updates" = "Automatski preuzmi i instaliraj nadogradnje";
 
 /* Anonymous system profile information disclosure for update permission dialog */
 "Anonymous system profile information is used to help us plan future development work. Please contact us if you have any questions about this.\n\nThis is the information that would be sent:" = "Anonimizirani podaci profila susatava pomažu nam planirati budući razvoj. Kontaktiraj nas, ako imaš pitanja o tome.\n\nŠalju se sljedeći podaci:";
