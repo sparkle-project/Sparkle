@@ -17,6 +17,49 @@
 
 #import <AppKit/AppKit.h>
 
+@interface SUTextViewReleaseNotesTextView : NSTextView
+@end
+
+@implementation SUTextViewReleaseNotesTextView
+
+- (BOOL)_usesTextKit2 SPU_OBJC_DIRECT
+{
+    if (@available(macOS 12.0, *)) {
+        return self.textLayoutManager != nil;
+    }
+    return NO;
+}
+
+// Work around an AppKit TextKit 2 live-resize bug (observed on macOS 15 through 27)
+// where NSTextView defers text container/content-view reflow and viewport layout
+// during live resize when scrolled down, leaving stale line breaks or a blank band
+// until live resize ends.
+- (BOOL)inLiveResize
+{
+    if ([self _usesTextKit2]) {
+        return NO;
+    }
+    return [super inLiveResize];
+}
+
+- (void)viewWillStartLiveResize
+{
+    if ([self _usesTextKit2]) {
+        return;
+    }
+    [super viewWillStartLiveResize];
+}
+
+- (void)viewDidEndLiveResize
+{
+    if ([self _usesTextKit2]) {
+        return;
+    }
+    [super viewDidEndLiveResize];
+}
+
+@end
+
 @interface SUTextViewReleaseNotesView () <NSTextViewDelegate>
 @end
 
@@ -68,7 +111,7 @@
             NSTextContentStorage *textContentStorage = [[NSTextContentStorage alloc] init];
             [textContentStorage addTextLayoutManager:textLayoutManager];
             
-            _textView = [[NSTextView alloc] initWithFrame:NSZeroRect textContainer:textLayoutManager.textContainer];
+            _textView = [[SUTextViewReleaseNotesTextView alloc] initWithFrame:NSZeroRect textContainer:textLayoutManager.textContainer];
             
 #if DEBUG
             _textViewSwitchedToTextKit1Observer = [NSNotificationCenter.defaultCenter addObserverForName:NSTextViewDidSwitchToNSLayoutManagerNotification object:_textView queue:nil usingBlock:^(NSNotification * _Nonnull __unused notification) {
@@ -76,7 +119,7 @@
             }];
 #endif
         } else {
-            _textView = [[NSTextView alloc] initWithFrame:NSZeroRect];
+            _textView = [[SUTextViewReleaseNotesTextView alloc] initWithFrame:NSZeroRect];
         }
         
         _textView.delegate = self;
