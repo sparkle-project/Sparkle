@@ -114,18 +114,24 @@
     return (submittedJob == true);
 }
 
-- (SUInstallerLauncherStatus)submitInstallerAtPath:(NSString *)installerPath withHostBundle:(NSBundle *)hostBundle iconBundlePath:(NSString *)iconBundlePath updaterIdentifier:(NSString *)updaterIdentifier userName:(NSString *)userName homeDirectory:(NSString *)homeDirectory mainBundleName:(NSString *)mainBundleName inSystemDomain:(BOOL)systemDomain rootUser:(BOOL)rootUser restrictHostBundleToContainingBundle:(BOOL)restrictHostBundleToContainingBundle SPU_OBJC_DIRECT
+- (SUInstallerLauncherStatus)submitInstallerAtPath:(NSString *)installerPath withHostBundle:(NSBundle *)hostBundle installationType:(NSString *)installationType iconBundlePath:(NSString *)iconBundlePath updaterIdentifier:(NSString *)updaterIdentifier userName:(NSString *)userName homeDirectory:(NSString *)homeDirectory mainBundleName:(NSString *)mainBundleName inSystemDomain:(BOOL)systemDomain rootUser:(BOOL)rootUser restrictHostBundleToContainingBundle:(BOOL)restrictHostBundleToContainingBundle SPU_OBJC_DIRECT
 {
     NSString *hostBundleIdentifier = hostBundle.bundleIdentifier;
     assert(hostBundleIdentifier != nil);
     
-    // The first argument has to be the path to the program, and the second is a host identifier so that the installer knows what mach services to host
-    // The third and forth arguments are for home directory and user name which only pkg installer scripts may need
-    // The fifth argument specifies whether or not we restrict updating to one of our containing bundles which
+    // The first argument has to be the path to the program
+    // The second is the host bundle path and third is a host identifier,
+    // so that the installer knows what mach services to host.
+    // The forth is the installation type.
+    // The fifth and sixth arguments are for home directory and user name which only pkg installer scripts may need
+    // The seventh argument specifies whether or not we restrict updating to one of our containing bundles which
     // impacts what sandboxed apps are allowed to update.
-    // We try not to pass a lot more arguments. Anything else should be preferred to be done via XPC.
+    // Anything that needs to be sent as binary should be preferred to be done via XPC.
     
-    NSArray<NSString *> *arguments = @[installerPath, hostBundleIdentifier, homeDirectory, userName, @(restrictHostBundleToContainingBundle).stringValue];
+    NSString *hostBundlePath = hostBundle.bundlePath;
+    assert(hostBundlePath != nil);
+    
+    NSArray<NSString *> *arguments = @[installerPath, hostBundlePath, hostBundleIdentifier, installationType, homeDirectory, userName, @(restrictHostBundleToContainingBundle).stringValue];
     
     AuthorizationRef auth = NULL;
     OSStatus createStatus = AuthorizationCreate(NULL, kAuthorizationEmptyEnvironment, kAuthorizationFlagDefaults, &auth);
@@ -521,7 +527,7 @@ static BOOL SPUUsesSystemDomainForBundlePath(NSString *path, BOOL rootUser
             }
         }
         
-        SUInstallerLauncherStatus installerStatus = [self submitInstallerAtPath:installerPath withHostBundle:hostBundle iconBundlePath:mainBundle.bundlePath updaterIdentifier:updaterIdentifier userName:userName homeDirectory:homeDirectory mainBundleName:mainBundleName inSystemDomain:inSystemDomain rootUser:rootUser restrictHostBundleToContainingBundle:self->_restrictHostBundleToContainingBundle];
+        SUInstallerLauncherStatus installerStatus = [self submitInstallerAtPath:installerPath withHostBundle:hostBundle installationType:installationType iconBundlePath:mainBundle.bundlePath updaterIdentifier:updaterIdentifier userName:userName homeDirectory:homeDirectory mainBundleName:mainBundleName inSystemDomain:inSystemDomain rootUser:rootUser restrictHostBundleToContainingBundle:self->_restrictHostBundleToContainingBundle];
         
         BOOL submittedProgressTool = NO;
         if (installerStatus == SUInstallerLauncherSuccess) {

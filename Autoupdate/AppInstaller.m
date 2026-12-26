@@ -65,6 +65,7 @@ static const NSTimeInterval SUTerminationRequestTargetWaitDelay = 2.0;
     SUUpdateValidator *_updateValidator;
 
     NSString *_hostBundleIdentifier;
+    NSString *_hostBundlePath;
     NSString *_homeDirectory;
     NSString *_userName;
     SUHost *_host;
@@ -111,7 +112,7 @@ static const NSTimeInterval SUTerminationRequestTargetWaitDelay = 2.0;
     BOOL _restrictHostBundleToContainingBundle;
 }
 
-- (instancetype)initWithHostBundleIdentifier:(NSString *)hostBundleIdentifier homeDirectory:(NSString *)homeDirectory userName:(NSString *)userName restrictHostBundleToContainingBundle:(BOOL)restrictHostBundleToContainingBundle
+- (instancetype)initWithHostBundleIdentifier:(NSString *)hostBundleIdentifier hostBundlePath:(NSString *)hostBundlePath installationType:(NSString *)installationType homeDirectory:(NSString *)homeDirectory userName:(NSString *)userName restrictHostBundleToContainingBundle:(BOOL)restrictHostBundleToContainingBundle
 {
     if (!(self = [super init])) {
         return nil;
@@ -120,6 +121,8 @@ static const NSTimeInterval SUTerminationRequestTargetWaitDelay = 2.0;
     _newConnectionLock = OS_UNFAIR_LOCK_INIT;
     
     _hostBundleIdentifier = [hostBundleIdentifier copy];
+    _hostBundlePath = [hostBundlePath copy];
+    _installationType = [installationType copy];
     _restrictHostBundleToContainingBundle = restrictHostBundleToContainingBundle;
     
     _homeDirectory = [homeDirectory copy];
@@ -473,15 +476,15 @@ static const NSTimeInterval SUTerminationRequestTargetWaitDelay = 2.0;
                 return;
             }
             
-            NSString *installationType = installationData.installationType;
+            NSString *installationType = self->_installationType;
             if (!SPUValidInstallationType(installationType)) {
                 [self cleanupAndExitWithStatus:EXIT_FAILURE error:[NSError errorWithDomain:SUSparkleErrorDomain code:SPUInstallerError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"Error: Received invalid installation type: %@", installationType] }]];
                 return;
             }
             
-            NSURL *resolvedHostBundleURL = [[NSURL fileURLWithPath:installationData.hostBundlePath isDirectory:YES] URLByResolvingSymlinksInPath];
+            NSURL *resolvedHostBundleURL = [[NSURL fileURLWithPath:self->_hostBundlePath isDirectory:YES] URLByResolvingSymlinksInPath];
             if (resolvedHostBundleURL == nil) {
-                [self cleanupAndExitWithStatus:EXIT_FAILURE error:[NSError errorWithDomain:SUSparkleErrorDomain code:SPUInstallerError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"Error: Failed to resolve host bundle URL from %@", installationData.hostBundlePath] }]];
+                [self cleanupAndExitWithStatus:EXIT_FAILURE error:[NSError errorWithDomain:SUSparkleErrorDomain code:SPUInstallerError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"Error: Failed to resolve host bundle URL from %@", self->_hostBundlePath] }]];
                 return;
             }
             
@@ -682,7 +685,6 @@ static const NSTimeInterval SUTerminationRequestTargetWaitDelay = 2.0;
             
             // Carry these properties separately rather than using the SUInstallationInputData object
             // Some of our properties may slightly differ than our input and we don't want to make the mistake of using one of those
-            self->_installationType = installationType;
             self->_relaunchPath = installationData.relaunchPath;
             self->_downloadName = downloadName;
             self->_signatures = installationData.signatures;
