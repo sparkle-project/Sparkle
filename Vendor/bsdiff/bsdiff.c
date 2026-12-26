@@ -267,7 +267,7 @@ int bsdiff(int argc, char *argv[])
                 prev_oldscore - fuzz <= oldscore &&
                 oldscore <= prev_oldscore &&
                 prev_pos <= pos && pos <= prev_pos + fuzz &&
-                oldscore <= len && len <= oldscore + fuzz)
+                oldscore <= len && len <= oldscore + fuzz + 1)
                 ++num_less_than_eight;
             else
                 num_less_than_eight=0;
