@@ -69,6 +69,7 @@ static const NSTimeInterval SUTerminationRequestTargetWaitDelay = 2.0;
     NSString *_homeDirectory;
     NSString *_userName;
     SUHost *_host;
+    id<NSObject> _hostBundleFileIdentifier;
     NSString *_updateDirectoryPath;
     NSString *_extractionDirectory;
     NSString *_downloadName;
@@ -500,6 +501,13 @@ static const NSTimeInterval SUTerminationRequestTargetWaitDelay = 2.0;
                 }
             }
             
+            id hostBundleFileIdentifier = nil;
+            NSError *hostBundleFileIdentifierError = nil;
+            if (![resolvedHostBundleURL getResourceValue:&hostBundleFileIdentifier forKey:NSURLFileResourceIdentifierKey error:&hostBundleFileIdentifierError]) {
+                SULog(SULogLevelError, @"Failed to retrieve file identifier for host bundle at %@: %@", resolvedHostBundleURL.path, hostBundleFileIdentifierError);
+                hostBundleFileIdentifier = nil;
+            }
+            
             NSBundle *hostBundle = [NSBundle bundleWithURL:resolvedHostBundleURL];
             
             NSString *bundleIdentifier = hostBundle.bundleIdentifier;
@@ -692,6 +700,7 @@ static const NSTimeInterval SUTerminationRequestTargetWaitDelay = 2.0;
             self->_extractionDirectory = extractionDirectory;
             self->_decryptionPassword = installationData.decryptionPassword;
             self->_host = host;
+            self->_hostBundleFileIdentifier = hostBundleFileIdentifier;
             self->_verifierInformation = [[SPUVerifierInformation alloc] initWithExpectedVersion:installationData.expectedVersion expectedContentLength:installationData.expectedContentLength];
             
             [self extractAndInstallUpdate];
@@ -766,7 +775,7 @@ static const NSTimeInterval SUTerminationRequestTargetWaitDelay = 2.0;
     
     dispatch_async(_installerQueue, ^{
         NSError *installerError = nil;
-        id <SUInstallerProtocol> installer = [SUInstaller installerForHost:self->_host expectedInstallationType:self->_installationType updateDirectory:self->_extractionDirectory connectionCodeSigningValidationSkipped:connectionCodeSigningValidationSkipped homeDirectory:self->_homeDirectory userName:self->_userName error:&installerError];
+        id <SUInstallerProtocol> installer = [SUInstaller installerForHost:self->_host hostBundleFileIdentifier:self->_hostBundleFileIdentifier expectedInstallationType:self->_installationType updateDirectory:self->_extractionDirectory connectionCodeSigningValidationSkipped:connectionCodeSigningValidationSkipped homeDirectory:self->_homeDirectory userName:self->_userName error:&installerError];
         
         if (installer == nil) {
             dispatch_async(dispatch_get_main_queue(), ^{

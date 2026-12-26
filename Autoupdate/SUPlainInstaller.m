@@ -22,6 +22,7 @@
 @implementation SUPlainInstaller
 {
     SUHost *_host;
+    id<NSObject> _hostBundleFileIdentifier;
     NSString *_bundlePath;
     NSString *_installationPath;
     NSURL *_temporaryOldDirectory;
@@ -32,11 +33,12 @@
     BOOL _canPerformSafeAtomicSwap;
 }
 
-- (instancetype)initWithHost:(SUHost *)host bundlePath:(NSString *)bundlePath installationPath:(NSString *)installationPath
+- (instancetype)initWithHost:(SUHost *)host hostBundleFileIdentifier:(id<NSObject>)hostBundleFileIdentifier bundlePath:(NSString *)bundlePath installationPath:(NSString *)installationPath
 {
     self = [super init];
     if (self != nil) {
         _host = host;
+        _hostBundleFileIdentifier = hostBundleFileIdentifier;
         _bundlePath = [bundlePath copy];
         _installationPath = [installationPath copy];
     }
@@ -230,6 +232,22 @@
 
     if (progress) {
         progress(9/11.0);
+    }
+    
+    // Check the bundle we're about to swap is the same bundle we validated earlier
+    // Note this is not a whole security check. It's more of a consistency check.
+    if (_hostBundleFileIdentifier != nil) {
+        [oldURL removeCachedResourceValueForKey:NSURLFileResourceIdentifierKey];
+        id oldBundleFileIdentifier = nil;
+        NSError *oldBundleFileIdentifierError = nil;
+        if (![oldURL getResourceValue:&oldBundleFileIdentifier forKey:NSURLFileResourceIdentifierKey error:&oldBundleFileIdentifierError]) {
+            SULog(SULogLevelError, @"Failed to retrieve file identifier for bundle at %@: %@", oldURL.path, oldBundleFileIdentifierError);
+        } else if (oldBundleFileIdentifier != nil && ![_hostBundleFileIdentifier isEqual:oldBundleFileIdentifier]) {
+            if (error != NULL) {
+                *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUInstallationError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"Failed to perform installation because the bundle at %@ was already swapped out by the user or a bad actor.", oldURL.path] }];
+            }
+            return NO;
+        }
     }
     
     // First try swapping the application atomically

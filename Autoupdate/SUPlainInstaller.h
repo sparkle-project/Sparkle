@@ -16,9 +16,10 @@ SPU_OBJC_DIRECT_MEMBERS @interface SUPlainInstaller : NSObject <SUInstallerProto
 
 /**
  @param host The current (old) bundle host
+ @param hostBundleFileIdentifier The filesystem file identifier of the host
  @param bundlePath The path to the new bundle that will be installed.
  @param installationPath The path the new bundlePath will be installed to.
  */
-- (instancetype)initWithHost:(SUHost *)host bundlePath:(NSString *)bundlePath installationPath:(NSString *)installationPath;
+- (instancetype)initWithHost:(SUHost *)host hostBundleFileIdentifier:(id<NSObject>)hostBundleFileIdentifier bundlePath:(NSString *)bundlePath installationPath:(NSString *)installationPath;
 
 @end
