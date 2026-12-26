@@ -113,11 +113,11 @@ uint16_t latestMinorVersionForMajorVersion(SUBinaryDeltaMajorVersion majorVersio
         case SUBinaryDeltaMajorVersion1:
             return 2;
         case SUBinaryDeltaMajorVersion2:
-            return 5;
+            return 6;
         case SUBinaryDeltaMajorVersion3:
-            return 3;
+            return 4;
         case SUBinaryDeltaMajorVersion4:
-            return 2;
+            return 3;
     }
     return 0;
 }

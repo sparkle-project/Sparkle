@@ -222,9 +222,12 @@ int bsdiff(int argc, char *argv[])
     while (scan < newsize) {
         oldscore = 0;
         /* Modification ported from ChromiumOS project:
-         * https://chromium.googlesource.com/chromiumos/third_party/bsdiff/+/a055996c743add7a9558839276fd1e4994d16bd3%5E%21/#F0 */
+         * https://chromium.googlesource.com/chromiumos/third_party/bsdiff/+/a055996c743add7a9558839276fd1e4994d16bd3%5E%21/#F0
+         * and + 1 bounds check fix from:
+         * https://github.com/sparkle-project/Sparkle/pull/2998
+         */
         /* If we come across a large block of data that only differs
-         * by less than 8 bytes, this loop will take a long time to
+         * by 8 or fewer bytes, this loop will take a long time to
          * go past that block of data. We need to track the number of
          * times we're stuck in the block and break out of it. */
         int num_less_than_eight = 0;
@@ -261,13 +264,16 @@ int bsdiff(int argc, char *argv[])
                 oldscore--;
 
             /* Modification ported from ChromiumOS project:
-             * https://chromium.googlesource.com/chromiumos/third_party/bsdiff/+/426e4aa1cbeb3c8a73002047d7a796ca8e5e17d4%5E%21/#F0 */
+             * https://chromium.googlesource.com/chromiumos/third_party/bsdiff/+/426e4aa1cbeb3c8a73002047d7a796ca8e5e17d4%5E%21/#F0
+             * and + 1 bounds check fix from:
+             * https://github.com/sparkle-project/Sparkle/pull/2998
+             */
             const off_t fuzz = 8;
             if (prev_len - fuzz <= len && len <= prev_len &&
                 prev_oldscore - fuzz <= oldscore &&
                 oldscore <= prev_oldscore &&
                 prev_pos <= pos && pos <= prev_pos + fuzz &&
-                oldscore <= len && len <= oldscore + fuzz)
+                oldscore <= len && len <= oldscore + fuzz + 1)
                 ++num_less_than_eight;
             else
                 num_less_than_eight=0;
