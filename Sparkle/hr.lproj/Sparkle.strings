@@ -11,7 +11,7 @@
 "%1$@ %2$@ is available but your macOS version is too old to install it. At least macOS %3$@ is required." = "Aplikacija %1$@ %2$@ je dostupna, ali je tvoja macOS verzija prestara za instaliranje ove verzije. Potrebna je verzija macOS sustava %3$@ ili novija.";
 
 /* Mac is too old and update requires Apple silicon Mac */
-"%1$@ %2$@ is available but this update requires a new Apple silicon Mac." = "Aplikacija %1$@ %2$@ je dostupna, ali ovo aktualiziranje zahtijeva noviji Mac s Apple Silicon čipom.";
+"%1$@ %2$@ is available but this update requires a new Apple silicon Mac." = "Aplikacija %1$@ %2$@ je dostupna, ali ovo aktualiziranje zahtijeva noviji Apple silicon Mac.";
 
 /* No comment provided by engineer. */
 "%1$@ can’t be updated if it’s running from the location it was downloaded to." = "%1$@ se ne može aktualizirati ako se pokreće s lokacije na koju je preuzeta.";
@@ -173,7 +173,7 @@
 "The update feed is improperly signed and could not be validated. Please try again later or contact the app developer." = "Sažetak nadogradnje nije ispravno potpisan i ne može se provjeriti. Pokušaj kasnije ponovo ili se obrati programeru aplikacije.";
 
 /* No comment provided by engineer. */
-"The release notes is improperly signed and could not be validated. Please contact the app developer for more information." = "Sažetak nadogradnje nije ispravno potpisan i ne može se provjeriti. Obrati programeru aplikacije.";
+"The release notes is improperly signed and could not be validated. Please contact the app developer for more information." = "Bilješke o izdanju nisu ispravno potpisane i ne mogu se provjeriti. Obrati se programeru aplikacije.";
 
 /* No comment provided by engineer. */
 "Unable to Check For Updates" = "Nije moguće tražiti nadogradnje";
@@ -200,7 +200,7 @@
 "You may need to allow modifications from %1$@ in System Settings under Privacy & Security and App Management to install future updates." = "Za instaliranje budućih nadogradnji ćeš možda morati dozvoiti aplikaciji %1$@ promjene u postavkama sustava, u odjeljku Privatnost i sigurnost > Upravljanje aplikacijama.";
 
 /* No comment provided by engineer. */
-"Your macOS version is too new" = "Tvoja je macOS verzija previše nova.";
+"Your macOS version is too new" = "Tvoja je macOS verzija previše nova";
 
 /* No comment provided by engineer. */
 "Your macOS version is too old" = "Tvoja je macOS verzija prestara";
