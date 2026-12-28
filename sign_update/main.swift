@@ -71,6 +71,61 @@ func verifySHA512Digest(_ base64Digest: String, data dataToVerify: Data) throws 
     }
 }
 
+struct PublicKeys {
+    let publicEdKey: Data?
+    let publicMLDSAKey: Data?
+}
+
+func decodePublicKey(_ value: Any?, keyName: String, expectedLength: Int) throws -> Data? {
+    guard let value else {
+        return nil
+    }
+
+    guard let base64Key = value as? String,
+          let keyData = Data(base64Encoded: base64Key.trimmingCharacters(in: .whitespacesAndNewlines)),
+          keyData.count == expectedLength else {
+        print("Error: \(keyName) is not a valid public key.")
+        throw ExitCode.failure
+    }
+
+    return keyData
+}
+
+func findPublicKeys(inBundleAtPath bundlePath: String) throws -> PublicKeys {
+    let bundleURL = URL(fileURLWithPath: bundlePath).resolvingSymlinksInPath()
+
+    var isDirectory: ObjCBool = false
+    let infoPlistURL: URL
+    if FileManager.default.fileExists(atPath: bundleURL.path, isDirectory: &isDirectory), isDirectory.boolValue {
+        infoPlistURL = bundleURL.appendingPathComponent("Contents").appendingPathComponent("Info.plist")
+    } else {
+        infoPlistURL = bundleURL
+    }
+
+    let infoPlistData: Data
+    do {
+        infoPlistData = try Data(contentsOf: infoPlistURL)
+    } catch {
+        print("Error: failed to read \(infoPlistURL.path): \(error)")
+        throw ExitCode.failure
+    }
+
+    guard let infoPlist = (try? PropertyListSerialization.propertyList(from: infoPlistData, format: nil)) as? [String: Any] else {
+        print("Error: \(infoPlistURL.path) is not a valid Info.plist.")
+        throw ExitCode.failure
+    }
+
+    let publicEdKey = try decodePublicKey(infoPlist[SUPublicEDKeyKey], keyName: SUPublicEDKeyKey, expectedLength: 32)
+    let publicMLDSAKey = try decodePublicKey(infoPlist[SUPublicMLDSAKeyKey], keyName: SUPublicMLDSAKeyKey, expectedLength: Int(MLDSA87_PUBLICKEYBYTES))
+
+    guard publicEdKey != nil || publicMLDSAKey != nil else {
+        print("Error: \(infoPlistURL.path) does not contain \(SUPublicEDKeyKey) or \(SUPublicMLDSAKeyKey).")
+        throw ExitCode.failure
+    }
+
+    return PublicKeys(publicEdKey: publicEdKey, publicMLDSAKey: publicMLDSAKey)
+}
+
 struct SignUpdate: ParsableCommand {
     static let programName = "sign_update"
     
@@ -82,6 +137,9 @@ struct SignUpdate: ParsableCommand {
     
     @Option(help: ArgumentHelp("Verify that the SHA-512 digest of the file matches the base64 encoded <sha512-digest>. This can be used on its own or together with --verify.", valueName: "sha512-digest"))
     var verifyDigest: String?
+    
+    @Option(name: [.customShort("b"), .customLong("bundle")], help: ArgumentHelp("Use the public keys from the app bundle or Info.plist at <bundle-path> instead of your private signing keys when --verify is passed. Each signature embedded in an appcast feed is only required if the bundle has a public key for it.", valueName: "bundle-path"))
+    var bundlePath: String?
     
     @Option(name: [.customShort("f"), .customLong("key-file")], help: ArgumentHelp("Path to the file containing the private keys exported by generate_keys. '-' can be used to echo the private keys from a 'secret' environment variable to the standard input stream. For example: echo \"$PRIVATE_KEY_SECRET\" | ./\(programName) --key-file -", valueName: "private-key-file"))
     var privateKeyFile: String?
@@ -116,7 +174,7 @@ struct SignUpdate: ParsableCommand {
             """
             sign_update can be used to sign or verify update archives, delta updates, pkg updates, appcast feeds, and release note files.
             
-            The signing keys are automatically read from the Keychain if no <private-key-file> is specified.
+            The signing keys are automatically read from the Keychain if no <private-key-file> is specified. To verify a file without your private keys, pass --bundle with --verify to read the public keys from your app bundle or Info.plist instead.
             
             For signing update archives, sign_update will output signature and length attributes to use for your update's appcast item enclosure. If your signing keys include an ML-DSA key, the ML-DSA signature is written to a detached <file-path>.\(detachedMLDSASignatureExtension) file beside the archive, and its relative URL and the SHA-512 digest of the archive are output alongside the EdDSA signature. The digest is required to be included whenever the signature is detached. Use -i to output the ML-DSA signature inline instead.
 
@@ -148,6 +206,14 @@ struct SignUpdate: ParsableCommand {
     }
     
     func validate() throws {
+        guard bundlePath == nil || verify else {
+            throw ValidationError("-b, --bundle option can only be provided together with --verify.")
+        }
+
+        guard bundlePath == nil || (account == nil && privateKeyFile == nil && deprecatedEdKeyFile == nil && privateKey == nil) else {
+            throw ValidationError("-b, --bundle option cannot be provided together with --account, --key-file, or -s.")
+        }
+
         guard privateKeyFile == nil || deprecatedEdKeyFile == nil else {
             throw ValidationError("Both --key-file <private-key-file> and --ed-key-file <private-key-file> options cannot be provided.")
         }
@@ -193,6 +259,23 @@ struct SignUpdate: ParsableCommand {
         }
     }
     
+    private func loadSigningKeys() throws -> SigningKeys {
+        if let privateKey = privateKey?.trimmingCharacters(in: .whitespacesAndNewlines) {
+            fputs("Warning: The -s option for passing the private EdDSA key is insecure and deprecated. Please see its help usage for more information.\n", stderr)
+
+            let (priv, pub) = try findKeys(inString: privateKey, allowNewFormat: false)
+            return SigningKeys(privateEdKey: priv, publicEdKey: pub, mlDsaKeyPair: nil)
+        } else if let privateKeyFile = privateKeyFile {
+            return try findKeys(inFile: privateKeyFile)
+        } else if let deprecatedEdKeyFile = deprecatedEdKeyFile {
+            fputs("Warning: The --ed-key-file option is deprecated. Please use --key-file or -f instead.\n", stderr)
+
+            return try findKeys(inFile: deprecatedEdKeyFile)
+        } else {
+            return try findKeysInKeychain(account: account)
+        }
+    }
+    
     func run() throws {
         let fileURL = URL(fileURLWithPath: filePath, isDirectory: false).resolvingSymlinksInPath()
     
@@ -205,33 +288,16 @@ struct SignUpdate: ParsableCommand {
             }
         }
 
-        let keys: SigningKeys
-
-        if let privateKey = privateKey?.trimmingCharacters(in: .whitespacesAndNewlines) {
-            fputs("Warning: The -s option for passing the private EdDSA key is insecure and deprecated. Please see its help usage for more information.\n", stderr)
-
-            let (priv, pub) = try findKeys(inString: privateKey, allowNewFormat: false)
-            keys = SigningKeys(privateEdKey: priv, publicEdKey: pub, mlDsaKeyPair: nil)
-        } else if let privateKeyFile = privateKeyFile {
-            keys = try findKeys(inFile: privateKeyFile)
-        } else if let deprecatedEdKeyFile = deprecatedEdKeyFile {
-            fputs("Warning: The --ed-key-file option is deprecated. Please use --key-file or -f instead.\n", stderr)
-
-            keys = try findKeys(inFile: deprecatedEdKeyFile)
-        } else {
-            keys = try findKeysInKeychain(account: account)
-        }
-
-        if printOnlySignature {
-            guard keys.mlDsaKeyPair == nil else {
-                print("ERROR! The -p option is not supported for signing keys that include an ML-DSA key. Please use --dump instead.")
-                throw ExitCode.failure
-            }
-            fputs("Warning: The -p option is deprecated. Please use --dump instead.\n", stderr)
-        }
-
         if verify {
             // Verify the signature
+            
+            let publicKeys: PublicKeys
+            if let bundlePath {
+                publicKeys = try findPublicKeys(inBundleAtPath: bundlePath)
+            } else {
+                let keys = try loadSigningKeys()
+                publicKeys = PublicKeys(publicEdKey: keys.publicEdKey, publicMLDSAKey: keys.mlDsaKeyPair?.publicKey)
+            }
             
             if let verifySignature {
                 let signatureData = try decodeBase64Signature(verifySignature)
@@ -242,14 +308,24 @@ struct SignUpdate: ParsableCommand {
                         throw ExitCode.failure
                     }
 
-                    guard let mlDsaKeyPair = keys.mlDsaKeyPair else {
-                        print("Error: an ML-DSA signature was passed in, but the signing keys do not include an ML-DSA key.")
+                    guard let publicMLDSAKey = publicKeys.publicMLDSAKey else {
+                        print("Error: an ML-DSA signature was passed in, but \(bundlePath != nil ? "the bundle does not include an ML-DSA public key" : "the signing keys do not include an ML-DSA key").")
                         throw ExitCode.failure
                     }
 
-                    try verifyMLDSASignature(signatureData, data: data, expectedContentLength: UInt64(data.count), publicKey: mlDsaKeyPair.publicKey)
+                    try verifyMLDSASignature(signatureData, data: data, expectedContentLength: UInt64(data.count), publicKey: publicMLDSAKey)
                 } else {
-                    try verifyEdSignature(signatureData, data: data, expectedContentLength: UInt64(data.count), publicEdKey: keys.publicEdKey)
+                    guard signatureData.count == 64 else {
+                        print("Error: signature passed in has an invalid byte count.")
+                        throw ExitCode.failure
+                    }
+
+                    guard let publicEdKey = publicKeys.publicEdKey else {
+                        print("Error: an EdDSA signature was passed in, but the bundle does not include an EdDSA public key.")
+                        throw ExitCode.failure
+                    }
+
+                    try verifyEdSignature(signatureData, data: data, expectedContentLength: UInt64(data.count), publicEdKey: publicEdKey)
                 }
             } else {
                 assert(self.filePathIsFeed)
@@ -259,23 +335,35 @@ struct SignUpdate: ParsableCommand {
                 var processedExpectedContentLength: UInt64 = 0
                 let dataToVerify = SPUExtractAppcastContent(data, &processedBase64Signature, &processedMLDSABase64Signature, &processedExpectedContentLength)
 
-                guard let processedBase64Signature else {
-                    print("Error: failed to extract signature from appcast. Is the appcast signed?")
-                    throw ExitCode.failure
+                if let publicEdKey = publicKeys.publicEdKey {
+                    guard let processedBase64Signature else {
+                        print("Error: failed to extract signature from appcast. Is the appcast signed?")
+                        throw ExitCode.failure
+                    }
+
+                    try verifyEdSignature(try decodeBase64Signature(processedBase64Signature as String), data: dataToVerify, expectedContentLength: processedExpectedContentLength, publicEdKey: publicEdKey)
                 }
 
-                try verifyEdSignature(try decodeBase64Signature(processedBase64Signature as String), data: dataToVerify, expectedContentLength: processedExpectedContentLength, publicEdKey: keys.publicEdKey)
-
-                if let mlDsaKeyPair = keys.mlDsaKeyPair {
+                if let publicMLDSAKey = publicKeys.publicMLDSAKey {
                     guard let processedMLDSABase64Signature else {
                         print("Error: failed to extract ML-DSA signature from appcast. Is the appcast signed with an ML-DSA key?")
                         throw ExitCode.failure
                     }
 
-                    try verifyMLDSASignature(try decodeBase64Signature(processedMLDSABase64Signature as String), data: dataToVerify, expectedContentLength: processedExpectedContentLength, publicKey: mlDsaKeyPair.publicKey)
+                    try verifyMLDSASignature(try decodeBase64Signature(processedMLDSABase64Signature as String), data: dataToVerify, expectedContentLength: processedExpectedContentLength, publicKey: publicMLDSAKey)
                 }
             }
         } else {
+            let keys = try loadSigningKeys()
+
+            if printOnlySignature {
+                guard keys.mlDsaKeyPair == nil else {
+                    print("ERROR! The -p option is not supported for signing keys that include an ML-DSA key. Please use --dump instead.")
+                    throw ExitCode.failure
+                }
+                fputs("Warning: The -p option is deprecated. Please use --dump instead.\n", stderr)
+            }
+
             // Sign the update
             if self.filePathIsFeed {
                 let contentData = SPUExtractAppcastContent(data, nil, nil, nil)
