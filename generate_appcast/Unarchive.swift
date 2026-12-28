@@ -81,6 +81,7 @@ func unarchiveUpdates(archivesSourceDir: URL, archivesDestDir: URL, disableNeste
     
     var unarchived: [String: ArchiveItem] = [:]
     var updateParseError: Error? = nil
+    let unarchivedLock = NSLock()
     
     var running = 0
     for (archiveDestDir, itemPath) in fileEntries {
@@ -90,14 +91,14 @@ func unarchiveUpdates(archivesSourceDir: URL, archivesDestDir: URL, disableNeste
                 if verbose {
                     print("Found archive", item)
                 }
-                objc_sync_enter(unarchived)
+                unarchivedLock.lock()
                 // Make sure different archives don't contain the same update too
                 if let existingArchive = unarchived[item.version] {
                     updateParseError = makeError(code: .appcastError, "Duplicate updates are not supported. Found archives '\(existingArchive.archivePath.lastPathComponent)' and '\(itemPath.lastPathComponent)' which contain the same bundle version. Please remove one of these archives from the appcast generation directory.")
                 } else {
                     unarchived[item.version] = item
                 }
-                objc_sync_exit(unarchived)
+                unarchivedLock.unlock()
             } catch {
                 print("Skipped", itemPath.lastPathComponent, error)
             }
