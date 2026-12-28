@@ -109,7 +109,7 @@ class ArchiveItem: CustomStringConvertible {
         let preARMSlices: [cpu_type_t] = [CPU_TYPE_X86_64, CPU_TYPE_I386, CPU_TYPE_POWERPC, CPU_TYPE_POWERPC64]
         
         // Read magic number
-        let magic = magicData.withUnsafeBytes { $0.load(as: UInt32.self) }
+        let magic = magicData.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) }
         
         // Check if this is a fat binary
         if magic == FAT_CIGAM || magic == FAT_CIGAM_64 {
@@ -121,7 +121,7 @@ class ArchiveItem: CustomStringConvertible {
             
             // Read number of architectures
             let nfat_arch = remainingHeaderData.withUnsafeBytes {
-                let value = $0.load(fromByteOffset: 0, as: UInt32.self)
+                let value = $0.loadUnaligned(fromByteOffset: 0, as: UInt32.self)
                 return value.bigEndian
             }
             
@@ -141,7 +141,7 @@ class ArchiveItem: CustomStringConvertible {
                 }
                 
                 let cputype = archHeaderData.withUnsafeBytes {
-                    let value = $0.load(as: Int32.self)
+                    let value = $0.loadUnaligned(as: Int32.self)
                     return Int32(bigEndian: value)
                 }
                 
@@ -165,7 +165,7 @@ class ArchiveItem: CustomStringConvertible {
             let reversedEndian = (magic == MH_CIGAM || magic == MH_CIGAM_64)
             
             let cputype = remainingHeaderData.withUnsafeBytes {
-                let value = $0.load(fromByteOffset: 0, as: Int32.self)
+                let value = $0.loadUnaligned(fromByteOffset: 0, as: Int32.self)
                 return reversedEndian ? Int32(bigEndian: value) : Int32(littleEndian: value)
             }
             
