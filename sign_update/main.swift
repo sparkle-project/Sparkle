@@ -132,7 +132,7 @@ struct SignUpdate: ParsableCommand {
     @Option(help: ArgumentHelp("The account name in your keychain associated with your private keys to use for signing. If this is not specified, the \"\(defaultAccount)\" account is used, or the older \"\(legacyDefaultAccount)\" account if it does not exist."))
     var account: String?
 
-    @Flag(help: ArgumentHelp("Verify that the file is signed correctly. If this is set, a second argument <verify-signature> denoting the signature must be passed after the <update-path>.", valueName: "verify"))
+    @Flag(help: ArgumentHelp("Verify that the file is signed correctly. If this is set, a second argument <verify-signature> denoting the signature must be passed after the <file-path>, except for appcast feeds, which have their signatures embedded. For update archives, if <verify-signature> is not passed, the detached <file-path>.\(detachedMLDSASignatureExtension) ML-DSA signature file beside the archive is verified instead.", valueName: "verify"))
     var verify: Bool = false
     
     @Option(help: ArgumentHelp("Verify that the SHA-512 digest of the file matches the base64 encoded <sha512-digest>. This can be used on its own or together with --verify.", valueName: "sha512-digest"))
@@ -156,7 +156,7 @@ struct SignUpdate: ParsableCommand {
     @Flag(name: .long, help: ArgumentHelp("Disables adding a warning to signed appcast and release note files explaining that further modifications will require re-signing them. This flag has no effect if the files already have a signing warning embedded."))
     var disableSigningWarning: Bool = false
     
-    @Argument(help: "The signature to verify when --verify is passed. Don't pass this option for verifying appcast XML feeds, which already have a signature embedded.")
+    @Argument(help: "The EdDSA or ML-DSA signature to verify when --verify is passed. Don't pass this option for verifying appcast XML feeds, which already have a signature embedded. If this is not passed when verifying an update archive, the detached <file-path>.\(detachedMLDSASignatureExtension) ML-DSA signature file beside the archive is verified instead.")
     var verifySignature: String?
     
     @Option(name: .customLong("ed-key-file"), help: .hidden)
@@ -246,8 +246,8 @@ struct SignUpdate: ParsableCommand {
             throw ValidationError("<verify-signature> must not be passed with --verify-digest unless --verify is also passed.")
         }
         
-        guard !verify || verifySignature != nil || self.filePathIsFeed else {
-            throw ValidationError("<verify-signature> must be passed as a second argument after <file-path> if --verify is passed.")
+        guard !verify || verifySignature != nil || !self.filePathIsReleaseNotes else {
+            throw ValidationError("<verify-signature> must be passed as a second argument after <file-path> if --verify is passed for release notes.")
         }
         
         guard !self.filePathIsFeed || verifySignature == nil else {
@@ -326,6 +326,36 @@ struct SignUpdate: ParsableCommand {
                     }
 
                     try verifyEdSignature(signatureData, data: data, expectedContentLength: UInt64(data.count), publicEdKey: publicEdKey)
+                }
+            } else if !self.filePathIsFeed {
+                let signatureFileURL = fileURL.appendingPathExtension(detachedMLDSASignatureExtension)
+                guard FileManager.default.fileExists(atPath: signatureFileURL.path) else {
+                    print("Error: <verify-signature> (EdDSA or ML-DSA signature) must be passed as a second argument after <file-path>, or a detached ML-DSA signature file must exist at \(signatureFileURL.path).")
+                    throw ExitCode.failure
+                }
+
+                let base64Signature: String
+                do {
+                    base64Signature = try String(contentsOf: signatureFileURL, encoding: .utf8)
+                } catch {
+                    print("Error: failed to read detached ML-DSA signature file at \(signatureFileURL.path): \(error)")
+                    throw ExitCode.failure
+                }
+
+                let signatureData = try decodeBase64Signature(base64Signature)
+                guard signatureData.count == Int(MLDSA87_BYTES) else {
+                    print("Error: \(signatureFileURL.path) does not contain a valid ML-DSA signature.")
+                    throw ExitCode.failure
+                }
+
+                guard let publicMLDSAKey = publicKeys.publicMLDSAKey else {
+                    print("Error: found a detached ML-DSA signature file at \(signatureFileURL.path), but \(bundlePath != nil ? "the bundle does not include an ML-DSA public key" : "the signing keys do not include an ML-DSA key").")
+                    throw ExitCode.failure
+                }
+
+                guard mlDsaVerify(signature: signatureData, data: data, publicKey: publicMLDSAKey) else {
+                    print("Error: failed to pass signing verification using detached ML-DSA signature file at \(signatureFileURL.path).")
+                    throw ExitCode.failure
                 }
             } else {
                 assert(self.filePathIsFeed)
