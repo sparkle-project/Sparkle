@@ -165,7 +165,7 @@ static BOOL SUFilenameMatchesAnyName(NSString *filename, NSOrderedSet<NSString *
     return newAppDownloadPath;
 }
 
-+ (nullable id<SUInstallerProtocol>)installerForHost:(SUHost *)host expectedInstallationType:(NSString *)expectedInstallationType updateDirectory:(NSString *)updateDirectory connectionCodeSigningValidationSkipped:(BOOL)connectionCodeSigningValidationSkipped homeDirectory:(NSString *)homeDirectory userName:(NSString *)userName error:(NSError * __autoreleasing *)error
++ (nullable id<SUInstallerProtocol>)installerForHost:(SUHost *)host hostBundleFileIdentifier:(nullable id<NSObject>)hostBundleFileIdentifier expectedInstallationType:(NSString *)expectedInstallationType updateDirectory:(NSString *)updateDirectory connectionCodeSigningValidationSkipped:(BOOL)connectionCodeSigningValidationSkipped homeDirectory:(NSString *)homeDirectory userName:(NSString *)userName error:(NSError * __autoreleasing *)error
 {
 #if SPARKLE_BUILD_PACKAGE_SUPPORT
     BOOL isPackage = NO;
@@ -302,7 +302,7 @@ static BOOL SUFilenameMatchesAnyName(NSString *filename, NSOrderedSet<NSString *
                 installationPath = host.bundlePath;
             }
             
-            installer = [[SUPlainInstaller alloc] initWithHost:host bundlePath:newDownloadPath installationPath:installationPath];
+            installer = [[SUPlainInstaller alloc] initWithHost:host hostBundleFileIdentifier:hostBundleFileIdentifier bundlePath:newDownloadPath installationPath:installationPath];
         }
     }
     
