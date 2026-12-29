@@ -13,7 +13,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 SPU_OBJC_DIRECT_MEMBERS @interface AppInstaller : NSObject
 
-- (instancetype)initWithHostBundleIdentifier:(NSString *)hostBundleIdentifier homeDirectory:(NSString *)homeDirectory userName:(NSString *)userName restrictHostBundleToContainingBundle:(BOOL)restrictHostBundleToContainingBundle;
+- (instancetype)initWithHostBundleIdentifier:(NSString *)hostBundleIdentifier hostBundlePath:(NSString *)hostBundlePath installationType:(NSString *)installationType homeDirectory:(NSString *)homeDirectory userName:(NSString *)userName restrictHostBundleToContainingBundle:(BOOL)restrictHostBundleToContainingBundle;
 
 - (void)start;
 
