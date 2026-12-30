@@ -1,3 +1,17 @@
+# 2.11.2
+
+* Pass host bundle path as argument to installer and reject already-swapped install (#3004) (Zorg)
+* Use loadUnaligned for Mach-O header reads in generate_appcast (#3003) (joshua baek)
+* Use NSLock instead of objc_sync_enter on Dictionary in generate_appcast (#3002) (joshua baek)
+* Update Romanian localization (#2961) (Țugui Dragoș)
+* Provide better instructions adding sparkle:bundleIdentifier element (#2959) (Zorg)
+* Updated Croatian (#2994) (Milo Ivir)
+* Fix grammar in error message (#2960) (Niklas Wenzel)
+* Update Hungarian localization (#2958) (tormazs)
+* Fix creating delta update taking long time for some inputs (#2998) (karakhanyans, Zorg)
+* Update Arabic localization (#2991) (jssrom)
+* Require exact match for code signing extended attributes (#2990) (DongMin Yeo)
+
 # 2.11.1
 
 * Fix potential underflow/overflow issues in bsdiff (#2984) (Zorg)
