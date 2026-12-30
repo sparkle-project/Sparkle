@@ -30,6 +30,54 @@
 #include "AppKitPrevention.h"
 #endif
 
+static Boolean SPURunLaunchctl(NSArray<NSString *> *arguments, BOOL silenceOutput)
+{
+    NSTask *task = [[NSTask alloc] init];
+    task.executableURL = [NSURL fileURLWithPath:@"/bin/launchctl"];
+    task.arguments = arguments;
+    if (silenceOutput) {
+        task.standardOutput = [NSFileHandle fileHandleWithNullDevice];
+        task.standardError = [NSFileHandle fileHandleWithNullDevice];
+    }
+    
+    NSError *launchError = nil;
+    if (![task launchAndReturnError:&launchError]) {
+        SULog(SULogLevelError, @"Failed to launch launchctl: %@", launchError);
+        return false;
+    }
+    
+    [task waitUntilExit];
+    return (task.terminationStatus == 0);
+}
+
+static Boolean SPUBootstrapJobInConsoleUserDomain(NSDictionary *jobDictionary, NSString *label, uid_t uid)
+{
+    SUFileManager *fileManager = [[SUFileManager alloc] init];
+    NSError *directoryError = nil;
+    NSURL *directoryURL = [fileManager makeTemporaryDirectoryAppropriateForDirectoryURL:[NSURL fileURLWithPath:@"/" isDirectory:YES] error:&directoryError];
+    if (directoryURL == nil) {
+        SULog(SULogLevelError, @"Failed to create temporary directory for progress tool job: %@", directoryError);
+        return false;
+    }
+    
+    NSString *plistPath = [directoryURL.path stringByAppendingPathComponent:@"progress.plist"];
+    Boolean bootstrapped = false;
+    if (![jobDictionary writeToFile:plistPath atomically:NO]) {
+        SULog(SULogLevelError, @"Failed to write progress tool job plist");
+    } else {
+        NSString *domainTarget = [NSString stringWithFormat:@"gui/%u", uid];
+        SPURunLaunchctl(@[@"bootout", [NSString stringWithFormat:@"%@/%@", domainTarget, label]], YES);
+        bootstrapped = SPURunLaunchctl(@[@"bootstrap", domainTarget, plistPath], NO);
+        if (!bootstrapped) {
+            SULog(SULogLevelError, @"Failed to bootstrap updater progress agent job with launchctl");
+        }
+    }
+    
+    [fileManager removeItemAtURL:directoryURL error:NULL];
+    
+    return bootstrapped;
+}
+
 @implementation SUInstallerLauncher
 {
     BOOL _restrictHostBundleToContainingBundle;
@@ -44,7 +92,7 @@
     return self;
 }
 
-- (BOOL)submitProgressToolAtPath:(NSString *)progressToolPath withHostBundle:(NSBundle *)hostBundle inSystemDomainForInstaller:(BOOL)inSystemDomainForInstaller SPU_OBJC_DIRECT
+- (BOOL)submitProgressToolAtPath:(NSString *)progressToolPath withHostBundle:(NSBundle *)hostBundle inSystemDomainForInstaller:(BOOL)inSystemDomainForInstaller rootUser:(BOOL)rootUser consoleUID:(uid_t)consoleUID SPU_OBJC_DIRECT
 {
     NSString *executablePath = [[NSBundle bundleWithPath:progressToolPath] executablePath];
     assert(executablePath != nil);
@@ -105,6 +153,14 @@
             if (submitError != NULL) {
                 SULog(SULogLevelError, @"Submit progress error: %@", submitError);
                 CFRelease(submitError);
+            }
+            
+            // SMJobSubmit() may fail to launch in the user domain if ran as root from a launch daemon
+            // We'll use a fallback onto launchctl instead
+            // Reportably this only started being an issue on macOS 27.3+ https://github.com/sparkle-project/Sparkle/issues/3006
+            if (rootUser) {
+                SULog(SULogLevelError, @"Progress tool was not accepted in the user domain. Trying the console user's domain.");
+                submittedJob = SPUBootstrapJobInConsoleUserDomain(jobDictionary, label, consoleUID);
             }
         }
         
@@ -500,6 +556,7 @@ static BOOL SPUUsesSystemDomainForBundlePath(NSString *path, BOOL rootUser
         
         NSString *userName;
         NSString *homeDirectory;
+        uid_t consoleUID = 0;
         if (!rootUser) {
             // Normal path
             homeDirectory = NSHomeDirectory();
@@ -510,7 +567,7 @@ static BOOL SPUUsesSystemDomainForBundlePath(NSString *path, BOOL rootUser
         } else {
             // As the root user we need to obtain the user name and home directory reflecting
             // the user's console session.
-            CFStringRef userNameRef = SCDynamicStoreCopyConsoleUser(NULL, NULL, NULL);
+            CFStringRef userNameRef = SCDynamicStoreCopyConsoleUser(NULL, &consoleUID, NULL);
             if (userNameRef == NULL) {
                 SULog(SULogLevelError, @"Failed to retrieve user name from the console user");
                 completionHandler(SUInstallerLauncherFailure, inSystemDomain);
@@ -531,7 +588,7 @@ static BOOL SPUUsesSystemDomainForBundlePath(NSString *path, BOOL rootUser
         
         BOOL submittedProgressTool = NO;
         if (installerStatus == SUInstallerLauncherSuccess) {
-            submittedProgressTool = [self submitProgressToolAtPath:progressToolResourcePath withHostBundle:hostBundle inSystemDomainForInstaller:inSystemDomain];
+            submittedProgressTool = [self submitProgressToolAtPath:progressToolResourcePath withHostBundle:hostBundle inSystemDomainForInstaller:inSystemDomain rootUser:rootUser consoleUID:consoleUID];
             
             if (!submittedProgressTool) {
                 SULog(SULogLevelError, @"Failed to submit progress tool job");
