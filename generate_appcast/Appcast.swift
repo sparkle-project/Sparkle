@@ -21,6 +21,7 @@ struct Appcast {
     let archives: [UpdateVersion: ArchiveItem]
     let deltaPathsUsed: Set<String>
     let deltaFromVersionsUsed: Set<UpdateVersion>
+    let changes: AppcastChanges
 }
 
 func makeAppcasts(archivesSourceDir: URL, outputPathURL: URL?, cacheDirectory cacheDir: URL, keys: PrivateKeys, versions: Set<String>?, maxVersionsPerBranchInFeed: Int, newChannel: String?, newMinimumUpdateVersion: String?, majorVersion: String?, maximumDeltas: Int, deltaCompressionModeDescription: String, deltaCompressionLevel: UInt8, disableNestedCodeCheck: Bool, downloadURLPrefix: URL?, releaseNotesURLPrefix: URL?, inlineSignatures: Bool, verbose: Bool) throws -> [FeedName: Appcast] {
@@ -66,6 +67,7 @@ func makeAppcasts(archivesSourceDir: URL, outputPathURL: URL?, cacheDirectory ca
     
     var appcastByFeed: [FeedName: Appcast] = [:]
     for (feed, updates) in updatesByAppcast {
+        let changes = AppcastChanges()
         var archivesTable: [UpdateVersion: ArchiveItem] = [:]
         for update in updates {
             archivesTable[update.version] = update
@@ -404,6 +406,7 @@ func makeAppcasts(archivesSourceDir: URL, outputPathURL: URL?, cacheDirectory ca
                         }
                         
                         delta = try DeltaUpdate.create(from: item, to: latestItem, deltaVersion: deltaVersion, deltaCompressionMode: deltaCompressionMode, deltaCompressionLevel: deltaCompressionLevel, archivePath: deltaPath)
+                        changes.recordAddedFile(ChangedFile(url: deltaPath, kind: .delta, version: latestItem.version, fromVersion: item.version, destinationURL: nil))
                     } catch {
                         fputs("Could not create delta update \(deltaPath.path) \(error)\n", stderr)
                         continue
@@ -414,7 +417,7 @@ func makeAppcasts(archivesSourceDir: URL, outputPathURL: URL?, cacheDirectory ca
 
                 // Require delta to be a bit smaller
                 if delta.fileSize / 7 > latestItem.fileSize / 8 {
-                    markDeltaAsIgnored(delta: delta, markerPath: ignoreMarkerPath)
+                    markDeltaAsIgnored(delta: delta, version: latestItem.version, markerPath: ignoreMarkerPath, changes: changes)
                     continue
                 }
                 
@@ -451,7 +454,7 @@ func makeAppcasts(archivesSourceDir: URL, outputPathURL: URL?, cacheDirectory ca
                             // If our keys match the old app, signing failed unexpectedly, so don't try this delta again in later runs.
                             // Otherwise only leave the delta out of this run, because it may be signed later using the right keys.
                             if canSignDelta {
-                                markDeltaAsIgnored(delta: delta, markerPath: ignoreMarkerPath)
+                                markDeltaAsIgnored(delta: delta, version: latestItem.version, markerPath: ignoreMarkerPath, changes: changes)
                                 fputs("Delta \(delta.archivePath.path) ignored, because it could not be signed\n", stderr)
                             } else {
                                 fputs("Skipping delta \(delta.archivePath.lastPathComponent) because the keys used for signing do not match the public keys in \(item.archivePath.lastPathComponent)\n", stderr)
@@ -468,7 +471,7 @@ func makeAppcasts(archivesSourceDir: URL, outputPathURL: URL?, cacheDirectory ca
         }
         
         let inferredAppName = updates[0].appPath.deletingPathExtension().lastPathComponent
-        let appcast = Appcast(inferredAppName: inferredAppName, versionsInFeed: versionsPreservedInFeed, ignoredVersionsToInsert: ignoredVersionsToInsert, archives: archivesTable, deltaPathsUsed: deltaPathsUsed, deltaFromVersionsUsed: deltaFromVersionsUsed)
+        let appcast = Appcast(inferredAppName: inferredAppName, versionsInFeed: versionsPreservedInFeed, ignoredVersionsToInsert: ignoredVersionsToInsert, archives: archivesTable, deltaPathsUsed: deltaPathsUsed, deltaFromVersionsUsed: deltaFromVersionsUsed, changes: changes)
         appcastByFeed[feed] = appcast
     }
     
@@ -507,7 +510,7 @@ private func moveMLDSASignatureFile(archivePath: URL, oldFilesDirectory: URL, fi
     }
 }
 
-func moveOldUpdatesFromAppcasts(archivesSourceDir: URL, oldFilesDirectory: URL, cacheDirectory: URL, appcasts: [Appcast], autoPruneUpdates: Bool) -> (movedCount: Int, prunedCount: Int) {
+func moveOldUpdatesFromAppcasts(archivesSourceDir: URL, oldFilesDirectory: URL, cacheDirectory: URL, appcasts: [Appcast], autoPruneUpdates: Bool) -> (movedFiles: [ChangedFile], prunedFiles: [URL]) {
     let fileManager = FileManager.default
     let suFileManager = SUFileManager()
     
@@ -535,7 +538,12 @@ func moveOldUpdatesFromAppcasts(archivesSourceDir: URL, oldFilesDirectory: URL, 
         }
     }
     
-    var movedItemsCount = 0
+    var movedFiles: [ChangedFile] = []
+    
+    let recordMovedSignatureFile = { (archivePath: URL, version: String?) in
+        let signatureFileURL = mlDsaSignatureFileURL(archivePath: archivePath)
+        movedFiles.append(ChangedFile(url: signatureFileURL, kind: .mlDsaSignature, version: version, fromVersion: nil, destinationURL: oldFilesDirectory.appendingPathComponent(signatureFileURL.lastPathComponent)))
+    }
     
     // Move aside all old unused update items
     for appcast in appcasts {
@@ -548,7 +556,7 @@ func moveOldUpdatesFromAppcasts(archivesSourceDir: URL, oldFilesDirectory: URL, 
             let archivePath = update.archivePath
             
             guard makeOldFilesDirectory() else {
-                return (movedItemsCount, 0)
+                return (movedFiles, [])
             }
             
             do {
@@ -558,12 +566,13 @@ func moveOldUpdatesFromAppcasts(archivesSourceDir: URL, oldFilesDirectory: URL, 
             }
             
             do {
-                try fileManager.moveItem(at: archivePath, to: oldFilesDirectory.appendingPathComponent(archivePath.lastPathComponent))
+                let archiveDestinationURL = oldFilesDirectory.appendingPathComponent(archivePath.lastPathComponent)
+                try fileManager.moveItem(at: archivePath, to: archiveDestinationURL)
                 
-                movedItemsCount += 1
+                movedFiles.append(ChangedFile(url: archivePath, kind: .archive, version: version, fromVersion: nil, destinationURL: archiveDestinationURL))
                 
                 if moveMLDSASignatureFile(archivePath: archivePath, oldFilesDirectory: oldFilesDirectory, fileManager: fileManager, suFileManager: suFileManager) {
-                    movedItemsCount += 1
+                    recordMovedSignatureFile(archivePath, version)
                 }
                 
                 // Remove cache for the update
@@ -599,9 +608,10 @@ func moveOldUpdatesFromAppcasts(archivesSourceDir: URL, oldFilesDirectory: URL, 
                 }
                 
                 do {
-                    try fileManager.moveItem(at: releaseNotesFile, to: oldFilesDirectory.appendingPathComponent(releaseNotesFile.lastPathComponent))
+                    let releaseNotesDestinationURL = oldFilesDirectory.appendingPathComponent(releaseNotesFile.lastPathComponent)
+                    try fileManager.moveItem(at: releaseNotesFile, to: releaseNotesDestinationURL)
                     
-                    movedItemsCount += 1
+                    movedFiles.append(ChangedFile(url: releaseNotesFile, kind: .releaseNotes, version: version, fromVersion: nil, destinationURL: releaseNotesDestinationURL))
                 } catch {
                     fputs("Warning: failed to move \(releaseNotesFile.lastPathComponent) to \(oldFilesDirectory.lastPathComponent): \(error)\n", stderr)
                 }
@@ -635,10 +645,8 @@ func moveOldUpdatesFromAppcasts(archivesSourceDir: URL, oldFilesDirectory: URL, 
             }
             
             guard makeOldFilesDirectory() else {
-                return (movedItemsCount, 0)
+                return (movedFiles, [])
             }
-            
-            movedItemsCount += 1
             
             do {
                 try suFileManager.updateModificationAndAccessTimeOfItem(at: deltaURL)
@@ -647,10 +655,13 @@ func moveOldUpdatesFromAppcasts(archivesSourceDir: URL, oldFilesDirectory: URL, 
             }
             
             do {
-                try fileManager.moveItem(at: deltaURL, to: oldFilesDirectory.appendingPathComponent(filename))
+                let deltaDestinationURL = oldFilesDirectory.appendingPathComponent(filename)
+                try fileManager.moveItem(at: deltaURL, to: deltaDestinationURL)
+                
+                movedFiles.append(ChangedFile(url: deltaURL, kind: .delta, version: nil, fromVersion: nil, destinationURL: deltaDestinationURL))
                 
                 if moveMLDSASignatureFile(archivePath: deltaURL, oldFilesDirectory: oldFilesDirectory, fileManager: fileManager, suFileManager: suFileManager) {
-                    movedItemsCount += 1
+                    recordMovedSignatureFile(deltaURL, nil)
                 }
             } catch {
                 fputs("Warning: failed to move \(deltaURL.lastPathComponent) to \(oldFilesDirectory.lastPathComponent): \(error)\n", stderr)
@@ -660,7 +671,7 @@ func moveOldUpdatesFromAppcasts(archivesSourceDir: URL, oldFilesDirectory: URL, 
         fputs("Warning: failed to list contents of \(archivesSourceDir.lastPathComponent) during pruning: \(error)\n", stderr)
     }
     
-    var pruneCount = 0
+    var prunedFiles: [URL] = []
     if autoPruneUpdates {
         // Garbage collect the old updates directory
         do {
@@ -682,7 +693,7 @@ func moveOldUpdatesFromAppcasts(archivesSourceDir: URL, oldFilesDirectory: URL, 
                     if currentDate.timeIntervalSince(lastModificationDate) >= prunedFileDeletionInterval {
                         do {
                             try fileManager.removeItem(at: fileURL)
-                            pruneCount += 1
+                            prunedFiles.append(fileURL)
                         } catch {
                             fputs("Warning: failed to delete old update file \(oldFilesDirectory.lastPathComponent)/\(fileURL.lastPathComponent): \(error)\n", stderr)
                         }
@@ -694,11 +705,16 @@ func moveOldUpdatesFromAppcasts(archivesSourceDir: URL, oldFilesDirectory: URL, 
         }
     }
     
-    return (movedItemsCount, pruneCount)
+    return (movedFiles, prunedFiles)
 }
 
-func markDeltaAsIgnored(delta: DeltaUpdate, markerPath: URL) {
-    _ = try? FileManager.default.removeItem(at: delta.archivePath)
-    _ = try? FileManager.default.removeItem(at: mlDsaSignatureFileURL(archivePath: delta.archivePath))
+func markDeltaAsIgnored(delta: DeltaUpdate, version: String, markerPath: URL, changes: AppcastChanges) {
+    if (try? FileManager.default.removeItem(at: delta.archivePath)) != nil {
+        changes.recordRemovedFile(ChangedFile(url: delta.archivePath, kind: .delta, version: version, fromVersion: delta.fromVersion, destinationURL: nil))
+    }
+    let signatureFileURL = mlDsaSignatureFileURL(archivePath: delta.archivePath)
+    if (try? FileManager.default.removeItem(at: signatureFileURL)) != nil {
+        changes.recordRemovedFile(ChangedFile(url: signatureFileURL, kind: .mlDsaSignature, version: version, fromVersion: delta.fromVersion, destinationURL: nil))
+    }
     _ = try? Data.init().write(to: markerPath); // 0-sized file
 }

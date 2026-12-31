@@ -154,6 +154,9 @@ struct GenerateAppcast: ParsableCommand {
     @Flag(name: .customLong("auto-prune-update-files"), help: ArgumentHelp("Automatically remove old update files in \(oldFilesDirectoryName) that haven't been touched in 2 weeks"))
     var autoPruneUpdates: Bool = false
     
+    @Flag(name: [.customShort("d"), .customLong("dump")], help: ArgumentHelp("Prints a JSON object to standard output describing the appcasts and update files that were added, updated, removed, moved, or pruned."))
+    var dump: Bool = false
+    
     @Option(name: .customShort("o"), help: ArgumentHelp("Path to filename for the generated appcast (allowed when only one will be created).", valueName: "output-path"), transform: { URL(fileURLWithPath: $0) })
     var outputPathURL: URL?
     
@@ -210,6 +213,8 @@ struct GenerateAppcast: ParsableCommand {
         
         Extracted archives that are needed are cached in \((cacheDirectory.path as NSString).abbreviatingWithTildeInPath) to avoid re-computation in subsequent runs.
                 
+        For automation, you can use --dump to print the changes that were made as JSON. All other output is written to standard error.
+        
         Note that \(programName) does not support package-based (.pkg) updates.
         """)
     
@@ -312,6 +317,7 @@ struct GenerateAppcast: ParsableCommand {
             
             let pluralizeWord = { $0 == 1 ? $1 : "\($1)s" }
             
+            var writtenAppcasts: [(appcastURL: URL, appcast: Appcast)] = []
             for (appcastFile, appcast) in appcastsByFeed {
                 // If an output filename was specified, use it.
                 // Otherwise, use the name of the appcast file found in the archive.
@@ -319,9 +325,18 @@ struct GenerateAppcast: ParsableCommand {
                                                                 relativeTo: archivesSourceDir)
 
                 // Write the appcast
-                let (numNewUpdates, numExistingUpdates, numUpdatesRemoved, writtenSignatureFiles, removedSignatureFiles) = try writeAppcast(appcastDestPath: appcastDestPath, keys: keys, disableEmbeddedSignWarning: disableSigningWarning, appcast: appcast, fullReleaseNotesLink: fullReleaseNotesURL, preferToEmbedReleaseNotes: embedReleaseNotes, link: link, newChannel: channel, newMinimumUpdateVersion: minimumUpdateVersion, majorVersion: majorVersion, ignoreSkippedUpgradesBelowVersion: ignoreSkippedUpgradesBelowVersion, phasedRolloutInterval: phasedRolloutInterval, criticalUpdateVersion: criticalUpdateVersion, informationalUpdateVersions: informationalUpdateVersions, inlineSignatures: inlineSignatures)
+                try writeAppcast(appcastDestPath: appcastDestPath, keys: keys, disableEmbeddedSignWarning: disableSigningWarning, appcast: appcast, fullReleaseNotesLink: fullReleaseNotesURL, preferToEmbedReleaseNotes: embedReleaseNotes, link: link, newChannel: channel, newMinimumUpdateVersion: minimumUpdateVersion, majorVersion: majorVersion, ignoreSkippedUpgradesBelowVersion: ignoreSkippedUpgradesBelowVersion, phasedRolloutInterval: phasedRolloutInterval, criticalUpdateVersion: criticalUpdateVersion, informationalUpdateVersions: informationalUpdateVersions, inlineSignatures: inlineSignatures)
+                
+                writtenAppcasts.append((appcastDestPath, appcast))
 
                 // Inform the user, pluralizing "update" if necessary
+                let changes = appcast.changes
+                let numNewUpdates = changes.addedItems.count
+                let numExistingUpdates = changes.updatedItems.count
+                let numUpdatesRemoved = changes.removedItems.count
+                let writtenSignatureFiles = (changes.addedFiles + changes.updatedFiles).filter({ $0.kind == .mlDsaSignature }).map({ $0.url.lastPathComponent })
+                let removedSignatureFiles = changes.removedFiles.filter({ $0.kind == .mlDsaSignature }).map({ $0.url.lastPathComponent })
+                
                 let pluralizeUpdates = { pluralizeWord($0, "update") }
                 let newUpdatesString = pluralizeUpdates(numNewUpdates)
                 let existingUpdatesString = pluralizeUpdates(numExistingUpdates)
@@ -338,12 +353,26 @@ struct GenerateAppcast: ParsableCommand {
                 }
             }
             
-            let (moveCount, prunedCount) = moveOldUpdatesFromAppcasts(archivesSourceDir: archivesSourceDir, oldFilesDirectory: oldFilesDirectory, cacheDirectory: GenerateAppcast.cacheDirectory, appcasts: Array(appcastsByFeed.values), autoPruneUpdates: autoPruneUpdates)
-            if moveCount > 0 {
-                fputs("Moved \(moveCount) old update \(pluralizeWord(moveCount, "file")) to \(oldFilesDirectory.lastPathComponent)\n", stderr)
+            let (movedFiles, prunedFiles) = moveOldUpdatesFromAppcasts(archivesSourceDir: archivesSourceDir, oldFilesDirectory: oldFilesDirectory, cacheDirectory: GenerateAppcast.cacheDirectory, appcasts: Array(appcastsByFeed.values), autoPruneUpdates: autoPruneUpdates)
+            if movedFiles.count > 0 {
+                fputs("Moved \(movedFiles.count) old update \(pluralizeWord(movedFiles.count, "file")) to \(oldFilesDirectory.lastPathComponent)\n", stderr)
             }
-            if prunedCount > 0 {
-                fputs("Pruned \(prunedCount) old update \(pluralizeWord(prunedCount, "file"))\n", stderr)
+            if prunedFiles.count > 0 {
+                fputs("Pruned \(prunedFiles.count) old update \(pluralizeWord(prunedFiles.count, "file"))\n", stderr)
+            }
+            
+            if dump {
+                let appcastObjects = writtenAppcasts
+                    .sorted(by: { $0.appcastURL.path < $1.appcastURL.path })
+                    .map { $0.appcast.changes.jsonObject(appcastURL: $0.appcastURL, relativeTo: archivesSourceDir) }
+                
+                let dumpObject: [String: Any] = [
+                    "appcasts": appcastObjects,
+                    "moved": movedFiles.map { $0.jsonObject(relativeTo: archivesSourceDir) },
+                    "pruned": prunedFiles.map { reportPath($0, relativeTo: archivesSourceDir) },
+                ]
+                
+                try printJSON(dumpObject)
             }
         } catch {
             fputs("Error generating appcast from directory \(archivesSourceDir.path) \n \(error)\n", stderr)

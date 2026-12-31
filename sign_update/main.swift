@@ -11,15 +11,6 @@ import Security
 import CryptoKit
 import ArgumentParser
 
-func printJSON(_ object: [String: Any]) throws {
-    let jsonData = try JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
-    guard let jsonString = String(data: jsonData, encoding: .utf8) else {
-        print("ERROR! Unable to encode JSON output as UTF-8")
-        throw ExitCode.failure
-    }
-    print(jsonString)
-}
-
 func printVerificationFailure(expectedContentLength: UInt64, actualContentLength: Int) {
     print("Error: failed to pass signing verification.")
     let dataBytesCount = UInt64(actualContentLength)

@@ -334,14 +334,6 @@ func offerMigration(sourceAccount: String, secret: Data, destinationAccount: Str
     printNewPublicKeysUsage(publicEdKey: publicEdKey, publicMLDSAKey: publicMLDSAKey)
 }
 
-func printJSON(_ object: [String: Any]) {
-    guard let jsonData = try? JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]),
-          let jsonString = String(data: jsonData, encoding: .utf8) else {
-        failure("Unable to encode JSON output.")
-    }
-    print(jsonString)
-}
-
 struct GenerateKeys: ParsableCommand {
     @Option(help: ArgumentHelp("The account name to use when generating or looking up keys from your keychain. If this is not specified, a default global account is used instead. We recommend using different accounts for different organizations."))
     var account: String?
@@ -449,7 +441,7 @@ struct GenerateKeys: ParsableCommand {
                 if let publicMLDSAKey {
                     publicKeys["SUPublicMLDSAKey"] = publicMLDSAKey.base64EncodedString()
                 }
-                printJSON(publicKeys)
+                try printJSON(publicKeys)
             } else {
                 print(publicEdKey.base64EncodedString())
             }
