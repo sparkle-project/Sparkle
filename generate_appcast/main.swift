@@ -319,7 +319,7 @@ struct GenerateAppcast: ParsableCommand {
                                                                 relativeTo: archivesSourceDir)
 
                 // Write the appcast
-                let (numNewUpdates, numExistingUpdates, numUpdatesRemoved, writtenSignatureFiles) = try writeAppcast(appcastDestPath: appcastDestPath, keys: keys, disableEmbeddedSignWarning: disableSigningWarning, appcast: appcast, fullReleaseNotesLink: fullReleaseNotesURL, preferToEmbedReleaseNotes: embedReleaseNotes, link: link, newChannel: channel, newMinimumUpdateVersion: minimumUpdateVersion, majorVersion: majorVersion, ignoreSkippedUpgradesBelowVersion: ignoreSkippedUpgradesBelowVersion, phasedRolloutInterval: phasedRolloutInterval, criticalUpdateVersion: criticalUpdateVersion, informationalUpdateVersions: informationalUpdateVersions, inlineSignatures: inlineSignatures)
+                let (numNewUpdates, numExistingUpdates, numUpdatesRemoved, writtenSignatureFiles, removedSignatureFiles) = try writeAppcast(appcastDestPath: appcastDestPath, keys: keys, disableEmbeddedSignWarning: disableSigningWarning, appcast: appcast, fullReleaseNotesLink: fullReleaseNotesURL, preferToEmbedReleaseNotes: embedReleaseNotes, link: link, newChannel: channel, newMinimumUpdateVersion: minimumUpdateVersion, majorVersion: majorVersion, ignoreSkippedUpgradesBelowVersion: ignoreSkippedUpgradesBelowVersion, phasedRolloutInterval: phasedRolloutInterval, criticalUpdateVersion: criticalUpdateVersion, informationalUpdateVersions: informationalUpdateVersions, inlineSignatures: inlineSignatures)
 
                 // Inform the user, pluralizing "update" if necessary
                 let pluralizeUpdates = { pluralizeWord($0, "update") }
@@ -331,6 +331,10 @@ struct GenerateAppcast: ParsableCommand {
                 
                 if writtenSignatureFiles.count > 0 {
                     print("Wrote \(writtenSignatureFiles.count) ML-DSA signature \(pluralizeWord(writtenSignatureFiles.count, "file")) alongside the update archives: \(writtenSignatureFiles.joined(separator: ", "))")
+                }
+                
+                if removedSignatureFiles.count > 0 {
+                    print("Removed \(removedSignatureFiles.count) unused ML-DSA signature \(pluralizeWord(removedSignatureFiles.count, "file")) alongside the update archives: \(removedSignatureFiles.joined(separator: ", "))")
                 }
             }
             

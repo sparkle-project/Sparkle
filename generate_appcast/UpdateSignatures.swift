@@ -102,15 +102,17 @@ func writeMLDSASignatureFileIfNeeded(signature: String, archivePath: URL) throws
     return true
 }
 
-func removeMLDSASignatureFile(archivePath: URL) {
+func removeMLDSASignatureFile(archivePath: URL) -> Bool {
     let signatureFileURL = mlDsaSignatureFileURL(archivePath: archivePath)
     guard FileManager.default.fileExists(atPath: signatureFileURL.path) else {
-        return
+        return false
     }
 
     do {
         try FileManager.default.removeItem(at: signatureFileURL)
+        return true
     } catch {
         print("Warning: failed to remove unused signature file \(signatureFileURL.lastPathComponent): \(error)")
+        return false
     }
 }

@@ -260,7 +260,7 @@ private func signReleaseNotesIfNeeded(element releaseNotesElement: XMLElement, f
     }
 }
 
-func writeAppcast(appcastDestPath: URL, keys: PrivateKeys, disableEmbeddedSignWarning: Bool, appcast: Appcast, fullReleaseNotesLink: String?, preferToEmbedReleaseNotes: Bool, link: String?, newChannel: String?, newMinimumUpdateVersion: String?, majorVersion: String?, ignoreSkippedUpgradesBelowVersion: String?, phasedRolloutInterval: Int?, criticalUpdateVersion: String?, informationalUpdateVersions: [String]?, inlineSignatures: Bool) throws -> (numNewUpdates: Int, numExistingUpdates: Int, numUpdatesRemoved: Int, writtenSignatureFiles: [String]) {
+func writeAppcast(appcastDestPath: URL, keys: PrivateKeys, disableEmbeddedSignWarning: Bool, appcast: Appcast, fullReleaseNotesLink: String?, preferToEmbedReleaseNotes: Bool, link: String?, newChannel: String?, newMinimumUpdateVersion: String?, majorVersion: String?, ignoreSkippedUpgradesBelowVersion: String?, phasedRolloutInterval: Int?, criticalUpdateVersion: String?, informationalUpdateVersions: [String]?, inlineSignatures: Bool) throws -> (numNewUpdates: Int, numExistingUpdates: Int, numUpdatesRemoved: Int, writtenSignatureFiles: [String], removedSignatureFiles: [String]) {
     let appBaseName = appcast.inferredAppName
 
     let sparkleNS = "http://www.andymatuschak.org/xml-namespaces/sparkle"
@@ -805,11 +805,14 @@ func writeAppcast(appcastDestPath: URL, keys: PrivateKeys, disableEmbeddedSignWa
         try finalDocData.write(to: appcastDestPath)
     }
     
+    var removedSignatureFiles: [String] = []
     if inlineSignatures {
-        for (archivePath, _) in mlDsaSignedFiles {
-            removeMLDSASignatureFile(archivePath: archivePath)
+        for archivePath in mlDsaSignedFiles.map({ $0.archivePath }) + appcast.archives.values.map({ $0.archivePath }) {
+            if removeMLDSASignatureFile(archivePath: archivePath) {
+                removedSignatureFiles.append(mlDsaSignatureFileURL(archivePath: archivePath).lastPathComponent)
+            }
         }
     }
-    
-    return (numNewUpdates, numExistingUpdates, numUpdatesRemoved, writtenSignatureFiles)
+
+    return (numNewUpdates, numExistingUpdates, numUpdatesRemoved, writtenSignatureFiles, removedSignatureFiles)
 }
