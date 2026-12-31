@@ -47,6 +47,16 @@ static NSString *SUAppcastItemDeltaFromSparkleExecutableSizeKey = @"SUAppcastIte
 static NSString *SUAppcastItemDeltaFromSparkleLocalesKey = @"SUAppcastItemDeltaFromSparkleLocales";
 static NSString *SUAppcastItemSigningValidationStatusKey = @"SUAppcastItemSigningValidationStatus";
 
+static NSString *SUURLStringByEncodingSpaces(NSString *urlString)
+{
+    // macOS 14 and later automatically encode spaces with %20
+    if (@available(macOS 14, *)) {
+        return urlString;
+    } else {
+        return [urlString stringByReplacingOccurrencesOfString:@" " withString:@"%20"];
+    }
+}
+
 @interface SUAppcastItem ()
 
 @property (readonly, nonatomic, nullable) SUSignatures *signatures;
@@ -626,8 +636,7 @@ static NSString *SPUSanitizeUntrustedVersionString(NSString *versionString, NSSt
         }
 
         if (enclosureURLString) {
-            // Sparkle used to always URL-encode, so for backwards compatibility spaces in URLs must be forgiven.
-            NSString *fileURLString = [enclosureURLString stringByReplacingOccurrencesOfString:@" " withString:@"%20"];
+            NSString *fileURLString = SUURLStringByEncodingSpaces(enclosureURLString);
             
             NSURL *fileURL;
             if (appcastURL != nil) {
@@ -657,7 +666,7 @@ static NSString *SPUSanitizeUntrustedVersionString(NSString *versionString, NSSt
             
             NSString *mlDsaSignatureURLString = [enclosure objectForKey:SUAppcastAttributeMLDSASignatureURL];
             if (mlDsaSignatureURLString != nil && _fileURL != nil) {
-                NSURL *mlDsaSignatureURL = [NSURL URLWithString:mlDsaSignatureURLString relativeToURL:_fileURL];
+                NSURL *mlDsaSignatureURL = [NSURL URLWithString:SUURLStringByEncodingSpaces(mlDsaSignatureURLString) relativeToURL:_fileURL];
                 
                 if (mlDsaSignatureURL == nil || ([mlDsaSignatureURL.scheme caseInsensitiveCompare:@"http"] != NSOrderedSame && [mlDsaSignatureURL.scheme caseInsensitiveCompare:@"https"] != NSOrderedSame)) {
                     if (error != NULL) {
