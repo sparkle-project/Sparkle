@@ -29,7 +29,7 @@ func loadSigningKeys(fromFile keyFile: String) throws -> SigningKeys {
     } catch let exitCode as ExitCode {
         throw exitCode
     } catch {
-        print("Unable to load private keys from", keyFile, "\n", error.localizedDescription)
+        fputs("Unable to load private keys from \(keyFile) \n \(error.localizedDescription)\n", stderr)
         throw ExitCode(1)
     }
 }
@@ -39,13 +39,13 @@ func loadSigningKeysFromKeychain(account: String?) throws -> SigningKeys? {
     do {
         keychainData = try findKeychainItemDataWithFallback(account: account)
     } catch {
-        print("Warning: Continuing without private keys from the Keychain.")
+        fputs("Warning: Continuing without private keys from the Keychain.\n", stderr)
         return nil
     }
 
     guard let keychainData else {
         let accountDescription = account.map { " for account \($0)" } ?? ""
-        print("Warning: Private keys\(accountDescription) not found in the Keychain. Please run the generate_keys tool")
+        fputs("Warning: Private keys\(accountDescription) not found in the Keychain. Please run the generate_keys tool\n", stderr)
         return nil
     }
 
@@ -270,14 +270,14 @@ struct GenerateAppcast: ParsableCommand {
             do {
                 privateDSAKey = try loadPrivateDSAKey(at: privateDSAKeyURL)
             } catch {
-                print("Unable to load DSA private key from", privateDSAKeyURL.path, "\n", error)
+                fputs("Unable to load DSA private key from \(privateDSAKeyURL.path) \n \(error)\n", stderr)
                 throw ExitCode(1)
             }
         } else if let keychainURL = keychainURL, let privateDSAKeyName = privateDSAKeyName {
             do {
                 privateDSAKey = try loadPrivateDSAKey(named: privateDSAKeyName, fromKeychainAt: keychainURL)
             } catch {
-                print("Unable to load DSA private key '\(privateDSAKeyName)' from keychain at", keychainURL.path, "\n", error)
+                fputs("Unable to load DSA private key '\(privateDSAKeyName)' from keychain at \(keychainURL.path) \n \(error)\n", stderr)
                 throw ExitCode(1)
             }
         } else {
@@ -289,14 +289,14 @@ struct GenerateAppcast: ParsableCommand {
         
         let signingKeys: SigningKeys?
         if let privateEdString {
-            print("Warning: The -s option for passing the private EdDSA key is insecure and deprecated. Please see its help usage for more information.")
+            fputs("Warning: The -s option for passing the private EdDSA key is insecure and deprecated. Please see its help usage for more information.\n", stderr)
             
             let (privateEdKey, publicEdKey) = try findKeys(inString: privateEdString, allowNewFormat: false)
             signingKeys = SigningKeys(privateEdKey: privateEdKey, publicEdKey: publicEdKey, mlDsaKeyPair: nil)
         } else if let privateKeyFile {
             signingKeys = try loadSigningKeys(fromFile: privateKeyFile)
         } else if let deprecatedEdKeyFile {
-            print("Warning: The --ed-key-file option is deprecated. Please use --key-file instead.")
+            fputs("Warning: The --ed-key-file option is deprecated. Please use --key-file instead.\n", stderr)
             
             signingKeys = try loadSigningKeys(fromFile: deprecatedEdKeyFile)
         } else {
@@ -327,26 +327,26 @@ struct GenerateAppcast: ParsableCommand {
                 let existingUpdatesString = pluralizeUpdates(numExistingUpdates)
                 let removedUpdatesString = pluralizeUpdates(numUpdatesRemoved)
                 
-                print("Wrote \(numNewUpdates) new \(newUpdatesString), updated \(numExistingUpdates) existing \(existingUpdatesString), and removed \(numUpdatesRemoved) old \(removedUpdatesString) in \(appcastFile)")
+                fputs("Wrote \(numNewUpdates) new \(newUpdatesString), updated \(numExistingUpdates) existing \(existingUpdatesString), and removed \(numUpdatesRemoved) old \(removedUpdatesString) in \(appcastFile)\n", stderr)
                 
                 if writtenSignatureFiles.count > 0 {
-                    print("Wrote \(writtenSignatureFiles.count) ML-DSA signature \(pluralizeWord(writtenSignatureFiles.count, "file")) alongside the update archives: \(writtenSignatureFiles.joined(separator: ", "))")
+                    fputs("Wrote \(writtenSignatureFiles.count) ML-DSA signature \(pluralizeWord(writtenSignatureFiles.count, "file")) alongside the update archives: \(writtenSignatureFiles.joined(separator: ", "))\n", stderr)
                 }
                 
                 if removedSignatureFiles.count > 0 {
-                    print("Removed \(removedSignatureFiles.count) unused ML-DSA signature \(pluralizeWord(removedSignatureFiles.count, "file")) alongside the update archives: \(removedSignatureFiles.joined(separator: ", "))")
+                    fputs("Removed \(removedSignatureFiles.count) unused ML-DSA signature \(pluralizeWord(removedSignatureFiles.count, "file")) alongside the update archives: \(removedSignatureFiles.joined(separator: ", "))\n", stderr)
                 }
             }
             
             let (moveCount, prunedCount) = moveOldUpdatesFromAppcasts(archivesSourceDir: archivesSourceDir, oldFilesDirectory: oldFilesDirectory, cacheDirectory: GenerateAppcast.cacheDirectory, appcasts: Array(appcastsByFeed.values), autoPruneUpdates: autoPruneUpdates)
             if moveCount > 0 {
-                print("Moved \(moveCount) old update \(pluralizeWord(moveCount, "file")) to \(oldFilesDirectory.lastPathComponent)")
+                fputs("Moved \(moveCount) old update \(pluralizeWord(moveCount, "file")) to \(oldFilesDirectory.lastPathComponent)\n", stderr)
             }
             if prunedCount > 0 {
-                print("Pruned \(prunedCount) old update \(pluralizeWord(prunedCount, "file"))")
+                fputs("Pruned \(prunedCount) old update \(pluralizeWord(prunedCount, "file"))\n", stderr)
             }
         } catch {
-            print("Error generating appcast from directory", archivesSourceDir.path, "\n", error)
+            fputs("Error generating appcast from directory \(archivesSourceDir.path) \n \(error)\n", stderr)
             throw ExitCode(1)
         }
     }

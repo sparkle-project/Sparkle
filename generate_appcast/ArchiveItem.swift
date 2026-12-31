@@ -484,7 +484,7 @@ class ArchiveItem: CustomStringConvertible {
         
         if embedReleaseNotesAlways {
             guard let contentString = String(data: contentData, encoding: .utf8) else {
-                print("Error: failed to read release notes as UTF8 string: \(path.lastPathComponent)")
+                fputs("Error: failed to read release notes as UTF8 string: \(path.lastPathComponent)\n", stderr)
                 return nil
             }
             

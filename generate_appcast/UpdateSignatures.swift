@@ -112,7 +112,7 @@ func removeMLDSASignatureFile(archivePath: URL) -> Bool {
         try FileManager.default.removeItem(at: signatureFileURL)
         return true
     } catch {
-        print("Warning: failed to remove unused signature file \(signatureFileURL.lastPathComponent): \(error)")
+        fputs("Warning: failed to remove unused signature file \(signatureFileURL.lastPathComponent): \(error)\n", stderr)
         return false
     }
 }
