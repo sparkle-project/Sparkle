@@ -585,7 +585,7 @@ static const NSTimeInterval SUTerminationRequestTargetWaitDelay = 2.0;
                 }
             }
             
-            if (!isStale) {
+            if (isStale) {
                 SULog(SULogLevelError, @"Error: bookmark data for update download is stale.. but still continuing.");
             }
             
