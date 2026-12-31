@@ -9,61 +9,47 @@
 import Foundation
 import ArgumentParser
 
-func loadPrivateKeys(_ account: String, _ privateDSAKey: SecKey?, _ privateEdString: String?, allowNewPrivateKey: Bool) -> PrivateKeys? {
-    var privateEdKey: Data?
-    var publicEdKey: Data?
-    var item: CFTypeRef?
-    var secret: Data?
+struct PrivateKeys {
+    let privateDSAKey: SecKey?
+    let privateEdKey: Data?
+    let publicEdKey: Data?
+    let mlDsaKeyPair: MLDSAKeyPair?
 
-    // private + public key is provided as argument (for older format)
-    if let privateEdString {
-        if let data = Data(base64Encoded: privateEdString) {
-            if allowNewPrivateKey || secretUsesOldHashedSeed(secret: data) {
-                // We always allow the old format without private seed
-                secret = data
-            } else if !allowNewPrivateKey && secretUsesRegularSeed(secret: data) {
-                // Don't support deprecated option for newly generated keys
-                print("Error: specifying private key as the argument is no longer supported.")
-                return nil
-            } else {
-                print("Error: Private key not decoded from the argument, which has \(data.count) bytes. Please provide a valid key and confirm the contents of the key are correct.")
-                return nil
-            }
-        } else {
-            print("Error: Private key not decoded from the argument because it isn't base64 encoded. Please provide a valid key and confirm the contents of the key are correct.")
-            return nil
-        }
+    init(privateDSAKey: SecKey?, signingKeys: SigningKeys?) {
+        self.privateDSAKey = privateDSAKey
+        self.privateEdKey = signingKeys?.privateEdKey
+        self.publicEdKey = signingKeys?.publicEdKey
+        self.mlDsaKeyPair = signingKeys?.mlDsaKeyPair
     }
-    // get keys from kechain instead
-    else {
-        let res = SecItemCopyMatching([
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: "https://sparkle-project.org",
-            kSecAttrAccount as String: account,
-            kSecAttrProtocol as String: kSecAttrProtocolSSH,
-            kSecReturnData as String: kCFBooleanTrue!,
-        ] as CFDictionary, &item)
-        if res == errSecSuccess, let encoded = item as? Data {
-            if let data = Data(base64Encoded: encoded) {
-                secret = data
-            } else {
-                print("Error: Failed to base64 decode secret data from keychain")
-                return nil
-            }
-        } else {
-            print("Warning: Private key for account \(account) not found in the Keychain (\(res)). Please run the generate_keys tool")
-        }
+}
+
+func loadSigningKeys(fromFile keyFile: String) throws -> SigningKeys {
+    do {
+        return try findKeys(inFile: keyFile)
+    } catch let exitCode as ExitCode {
+        throw exitCode
+    } catch {
+        print("Unable to load private keys from", keyFile, "\n", error.localizedDescription)
+        throw ExitCode(1)
+    }
+}
+
+func loadSigningKeysFromKeychain(account: String?) throws -> SigningKeys? {
+    let keychainData: Data?
+    do {
+        keychainData = try findKeychainItemDataWithFallback(account: account)
+    } catch {
+        print("Warning: Continuing without private keys from the Keychain.")
+        return nil
     }
 
-    if let secret {
-        guard let (privateKey, publicKey) = decodePrivateAndPublicKeys(secret: secret) else {
-            print("Error: Failed to decode private and public keys from secret data")
-            return nil
-        }
-        privateEdKey = privateKey
-        publicEdKey = publicKey
+    guard let keychainData else {
+        let accountDescription = account.map { " for account \($0)" } ?? ""
+        print("Warning: Private keys\(accountDescription) not found in the Keychain. Please run the generate_keys tool")
+        return nil
     }
-    return PrivateKeys(privateDSAKey: privateDSAKey, privateEdKey: privateEdKey, publicEdKey: publicEdKey)
+
+    return try signingKeys(keychainData: keychainData)
 }
 
 let DEFAULT_MAX_CDATA_THRESHOLD = 1000
@@ -77,28 +63,34 @@ struct GenerateAppcast: ParsableCommand {
     static let DEFAULT_MAX_VERSIONS_PER_BRANCH_IN_FEED = 3
     static let DEFAULT_MAXIMUM_DELTAS = 5
     
-    @Option(help: ArgumentHelp("The account name in your keychain associated with your private EdDSA (ed25519) key to use for signing new updates."))
-    var account : String = "ed25519"
+    @Option(help: ArgumentHelp("The account name in your keychain associated with your private keys to use for signing new updates. If this is not specified, the \"\(defaultAccount)\" account is used, or the older \"\(legacyDefaultAccount)\" account if it does not exist."))
+    var account: String?
     
-    @Option(name: .customLong("ed-key-file"), help: ArgumentHelp("Path to the private EdDSA key file. If not specified, the private EdDSA key will be read from the Keychain instead. '-' can be used to echo the EdDSA key from a 'secret' environment variable to the standard input stream. For example: echo \"$PRIVATE_KEY_SECRET\" | ./\(programName) --ed-key-file -", valueName: "private-EdDSA-key-file"))
-    var privateEdKeyPath: String?
+    @Option(name: .customLong("key-file"), help: ArgumentHelp("Path to the file containing the private keys exported by generate_keys. If not specified, the private keys will be read from the Keychain instead. '-' can be used to echo the private keys from a 'secret' environment variable to the standard input stream. For example: echo \"$PRIVATE_KEY_SECRET\" | ./\(programName) --key-file -", valueName: "private-key-file"))
+    var privateKeyFile: String?
+    
+    @Option(name: .customLong("ed-key-file"), help: .hidden)
+    var deprecatedEdKeyFile: String?
+    
+    @Flag(name: [.customShort("i"), .customLong("inline-signatures")], help: ArgumentHelp("Outputs ML-DSA signatures inline in the appcast for update archives and delta updates. By default, ML-DSA signatures are instead written to detached .\(detachedMLDSASignatureExtension) files beside the archives, and their relative URLs and the SHA-512 digests of the archives are output in the appcast."))
+    var inlineSignatures: Bool = false
     
     @Flag(name: .long, help: ArgumentHelp("Disables adding a warning to signed appcast and release note files explaining that further modifications will require re-signing them. This flag has no effect if the files already have a signing warning embedded."))
     var disableSigningWarning: Bool = false
     
 #if GENERATE_APPCAST_BUILD_LEGACY_DSA_SUPPORT
-    @Option(name: .customShort("f"), help: ArgumentHelp("Path to the private DSA key file. Only use this option for transitioning to EdDSA from older updates.", valueName: "private-dsa-key-file"), transform: { URL(fileURLWithPath: $0) })
+    @Option(name: .customShort("f"), help: ArgumentHelp("Path to the private DSA key file. Only use this option for transitioning to ML-DSA/EdDSA from older updates.", valueName: "private-dsa-key-file"), transform: { URL(fileURLWithPath: $0) })
     var privateDSAKeyURL: URL?
     
-    @Option(name: .customShort("n"), help: ArgumentHelp("The name of the private DSA key. This option must be used together with `-k`. Only use this option for transitioning to EdDSA from older updates.", valueName: "dsa-key-name"))
+    @Option(name: .customShort("n"), help: ArgumentHelp("The name of the private DSA key. This option must be used together with `-k`. Only use this option for transitioning to ML-DSA/EdDSA from older updates.", valueName: "dsa-key-name"))
     var privateDSAKeyName: String?
 #endif
     
-    @Option(name: .customShort("s"), help: ArgumentHelp("(DEPRECATED): The private EdDSA string (128 characters). This option is deprecated. Please use the Keychain, or pass the key as standard input when using the --ed-key-file - option instead. This option is no longer supported for newly generated keys.", valueName: "private-EdDSA-key"))
+    @Option(name: .customShort("s"), help: ArgumentHelp("(DEPRECATED): The private EdDSA string (128 characters). This option is deprecated. Please use the Keychain, or pass the key as standard input when using the --key-file - option instead. This option is no longer supported for newly generated keys.", valueName: "private-EdDSA-key"))
     var privateEdString : String?
     
 #if GENERATE_APPCAST_BUILD_LEGACY_DSA_SUPPORT
-    @Option(name: .customShort("k"), help: ArgumentHelp("The path to the keychain to look up the private DSA key. This option must be used together with `-n`. Only use this option for transitioning to EdDSA from older updates.", valueName: "keychain-for-dsa"), transform: { URL(fileURLWithPath: $0) })
+    @Option(name: .customShort("k"), help: ArgumentHelp("The path to the keychain to look up the private DSA key. This option must be used together with `-n`. Only use this option for transitioning to ML-DSA/EdDSA from older updates.", valueName: "keychain-for-dsa"), transform: { URL(fileURLWithPath: $0) })
     var keychainURL: URL?
 #endif
     
@@ -193,6 +185,8 @@ struct GenerateAppcast: ParsableCommand {
         For HTML release notes, if the contents of these files do not include a DOCTYPE or body tags, they will be treated as embedded CDATA release notes.
         Release notes for new items can be forced to be embedded by passing --embed-release-notes
         
+        If an update's app includes an ML-DSA public key, the ML-DSA signatures for its archive and delta updates are written to detached .\(detachedMLDSASignatureExtension) files in the archives directory. These files must be uploaded alongside the update archives. Use --inline-signatures to include these signatures in the appcast instead.
+        
         If appcast signing is required by any of the updates, the appcast and release note files may be updated for signing. If you make any manual modifications to the appcast or release note files, please re-run \(programName) to ensure all signatures are updated.
         
         For new update entries, Sparkle infers the minimum system OS and hardware requirements based on your update's bundle (e.g. via inspecting LSMinimumSystemVersion or detecting which architecture slices are available).
@@ -200,8 +194,10 @@ struct GenerateAppcast: ParsableCommand {
         An example of an archives directory may look like:
             ./my-app-release-zipfiles/
                 MyApp 1.0.zip
+                MyApp 1.0.zip.mlDsaSignature
                 MyApp 1.0.html
                 MyApp 1.1.dmg
+                MyApp 1.1.dmg.mlDsaSignature
                 MyApp 1.1.md
                 appcast.xml
                 \(oldFilesDirectoryName)/
@@ -229,8 +225,12 @@ struct GenerateAppcast: ParsableCommand {
         }
 #endif
         
-        guard (privateEdKeyPath == nil) || (privateEdString == nil) else {
-            throw ValidationError("--ed-key-file <private-EdDSA-key-file> cannot be provided if -s <private-EdDSA-key> is provided")
+        guard (privateKeyFile == nil) || (deprecatedEdKeyFile == nil) else {
+            throw ValidationError("Both --key-file <private-key-file> and --ed-key-file <private-key-file> options cannot be provided.")
+        }
+        
+        guard (privateKeyFile == nil && deprecatedEdKeyFile == nil) || (privateEdString == nil) else {
+            throw ValidationError("--key-file <private-key-file> cannot be provided if -s <private-EdDSA-key> is provided")
         }
         
         if let versions = versions {
@@ -287,47 +287,26 @@ struct GenerateAppcast: ParsableCommand {
         privateDSAKey = nil
     #endif
         
-        let allowNewPrivateKey: Bool
-        let privateEdKeyString: String?
-        if let privateEdString = privateEdString {
-            privateEdKeyString = privateEdString
-            
+        let signingKeys: SigningKeys?
+        if let privateEdString {
             print("Warning: The -s option for passing the private EdDSA key is insecure and deprecated. Please see its help usage for more information.")
-            allowNewPrivateKey = false
-        } else if let privateEdKeyPath = privateEdKeyPath {
-            do {
-                if privateEdKeyPath == "-" && !FileManager.default.fileExists(atPath: privateEdKeyPath) {
-                    if let line = readLine(strippingNewline: true) {
-                        privateEdKeyString = line
-                    } else {
-                        print("Unable to read EdDSA private key from standard input")
-                        throw ExitCode(1)
-                    }
-                } else {
-                    do {
-                        privateEdKeyString = try decodeSecretString(filePath: privateEdKeyPath)
-                    } catch {
-                        print(error.localizedDescription)
-                        throw ExitCode(1)
-                    }
-                }
-                
-                allowNewPrivateKey = true
-            } catch {
-                print("Unable to load EdDSA private key from", privateEdKeyPath, "\n", error)
-                throw ExitCode(1)
-            }
+            
+            let (privateEdKey, publicEdKey) = try findKeys(inString: privateEdString, allowNewFormat: false)
+            signingKeys = SigningKeys(privateEdKey: privateEdKey, publicEdKey: publicEdKey, mlDsaKeyPair: nil)
+        } else if let privateKeyFile {
+            signingKeys = try loadSigningKeys(fromFile: privateKeyFile)
+        } else if let deprecatedEdKeyFile {
+            print("Warning: The --ed-key-file option is deprecated. Please use --key-file instead.")
+            
+            signingKeys = try loadSigningKeys(fromFile: deprecatedEdKeyFile)
         } else {
-            privateEdKeyString = nil
-            allowNewPrivateKey = true
+            signingKeys = try loadSigningKeysFromKeychain(account: account)
         }
         
-        guard let keys = loadPrivateKeys(account, privateDSAKey, privateEdKeyString, allowNewPrivateKey: allowNewPrivateKey) else {
-            throw ExitCode(1)
-        }
+        let keys = PrivateKeys(privateDSAKey: privateDSAKey, signingKeys: signingKeys)
         
         do {
-            let appcastsByFeed = try makeAppcasts(archivesSourceDir: archivesSourceDir, outputPathURL: outputPathURL, cacheDirectory: GenerateAppcast.cacheDirectory, keys: keys, versions: versions, maxVersionsPerBranchInFeed: maxVersionsPerBranchInFeed, newChannel: channel, newMinimumUpdateVersion: minimumUpdateVersion, majorVersion: majorVersion, maximumDeltas: maximumDeltas, deltaCompressionModeDescription: deltaCompression, deltaCompressionLevel: deltaCompressionLevel, disableNestedCodeCheck: disableNestedCodeCheck, downloadURLPrefix: downloadURLPrefix, releaseNotesURLPrefix: releaseNotesURLPrefix, verbose: verbose)
+            let appcastsByFeed = try makeAppcasts(archivesSourceDir: archivesSourceDir, outputPathURL: outputPathURL, cacheDirectory: GenerateAppcast.cacheDirectory, keys: keys, versions: versions, maxVersionsPerBranchInFeed: maxVersionsPerBranchInFeed, newChannel: channel, newMinimumUpdateVersion: minimumUpdateVersion, majorVersion: majorVersion, maximumDeltas: maximumDeltas, deltaCompressionModeDescription: deltaCompression, deltaCompressionLevel: deltaCompressionLevel, disableNestedCodeCheck: disableNestedCodeCheck, downloadURLPrefix: downloadURLPrefix, releaseNotesURLPrefix: releaseNotesURLPrefix, inlineSignatures: inlineSignatures, verbose: verbose)
             
             let oldFilesDirectory = archivesSourceDir.appendingPathComponent(GenerateAppcast.oldFilesDirectoryName)
             
@@ -340,7 +319,7 @@ struct GenerateAppcast: ParsableCommand {
                                                                 relativeTo: archivesSourceDir)
 
                 // Write the appcast
-                let (numNewUpdates, numExistingUpdates, numUpdatesRemoved) = try writeAppcast(appcastDestPath: appcastDestPath, keys: keys, disableEmbeddedSignWarning: disableSigningWarning, appcast: appcast, fullReleaseNotesLink: fullReleaseNotesURL, preferToEmbedReleaseNotes: embedReleaseNotes, link: link, newChannel: channel, newMinimumUpdateVersion: minimumUpdateVersion, majorVersion: majorVersion, ignoreSkippedUpgradesBelowVersion: ignoreSkippedUpgradesBelowVersion, phasedRolloutInterval: phasedRolloutInterval, criticalUpdateVersion: criticalUpdateVersion, informationalUpdateVersions: informationalUpdateVersions)
+                let (numNewUpdates, numExistingUpdates, numUpdatesRemoved, writtenSignatureFiles) = try writeAppcast(appcastDestPath: appcastDestPath, keys: keys, disableEmbeddedSignWarning: disableSigningWarning, appcast: appcast, fullReleaseNotesLink: fullReleaseNotesURL, preferToEmbedReleaseNotes: embedReleaseNotes, link: link, newChannel: channel, newMinimumUpdateVersion: minimumUpdateVersion, majorVersion: majorVersion, ignoreSkippedUpgradesBelowVersion: ignoreSkippedUpgradesBelowVersion, phasedRolloutInterval: phasedRolloutInterval, criticalUpdateVersion: criticalUpdateVersion, informationalUpdateVersions: informationalUpdateVersions, inlineSignatures: inlineSignatures)
 
                 // Inform the user, pluralizing "update" if necessary
                 let pluralizeUpdates = { pluralizeWord($0, "update") }
@@ -349,6 +328,10 @@ struct GenerateAppcast: ParsableCommand {
                 let removedUpdatesString = pluralizeUpdates(numUpdatesRemoved)
                 
                 print("Wrote \(numNewUpdates) new \(newUpdatesString), updated \(numExistingUpdates) existing \(existingUpdatesString), and removed \(numUpdatesRemoved) old \(removedUpdatesString) in \(appcastFile)")
+                
+                if writtenSignatureFiles.count > 0 {
+                    print("Wrote \(writtenSignatureFiles.count) ML-DSA signature \(pluralizeWord(writtenSignatureFiles.count, "file")) alongside the update archives: \(writtenSignatureFiles.joined(separator: ", "))")
+                }
             }
             
             let (moveCount, prunedCount) = moveOldUpdatesFromAppcasts(archivesSourceDir: archivesSourceDir, oldFilesDirectory: oldFilesDirectory, cacheDirectory: GenerateAppcast.cacheDirectory, appcasts: Array(appcastsByFeed.values), autoPruneUpdates: autoPruneUpdates)

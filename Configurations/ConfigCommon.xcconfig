@@ -13,8 +13,8 @@ SPARKLE_EMBED_INSTALLER_CONNECTION_XPC_SERVICE = 0
 SPARKLE_BUILD_LEGACY_SUUPDATER = 1
 
 // Set to 0 to not build legacy DSA signing support
-// Don't disable this if you haven't migrated to EdDSA yet or if you support updating
-// other developer's applications that haven't migrated to EdDSA yet
+// Don't disable this if you haven't migrated to ML-DSA or EdDSA yet or if you support updating
+// other developer's applications that haven't migrated yet
 // If this is disabled, this requires an update to OTHER_SWIFT_FLAGS_COMMON below
 SPARKLE_BUILD_LEGACY_DSA_SUPPORT = 1
 

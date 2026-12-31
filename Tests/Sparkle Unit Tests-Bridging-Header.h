@@ -26,6 +26,7 @@
 #import "SPUExtractSignedFeed.h"
 #import "SUSignatureVerifier.h"
 #import "ed25519.h"
+#import "mldsa_native.h"
 
 NS_ASSUME_NONNULL_BEGIN
 

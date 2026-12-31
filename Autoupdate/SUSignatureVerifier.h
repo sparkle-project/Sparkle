@@ -22,6 +22,12 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+typedef NSString *SUSignatureVerifierFileKind NS_TYPED_ENUM;
+
+extern SUSignatureVerifierFileKind const SUSignatureVerifierFileKindUpdate;
+extern SUSignatureVerifierFileKind const SUSignatureVerifierFileKindAppcast;
+extern SUSignatureVerifierFileKind const SUSignatureVerifierFileKindReleaseNotes;
+
 #ifndef BUILDING_SPARKLE_TESTS
 #define SUSignatureVerifierDefinitionAttribute SPU_OBJC_DIRECT_MEMBERS
 #else
@@ -41,7 +47,7 @@ SUSignatureVerifierDefinitionAttribute @interface SUSignatureVerifier : NSObject
 - (BOOL)verifyFileAtPath:(NSString *)path signatures:(SUSignatures *)signatures verifierInformation:(SPUVerifierInformation * _Nullable)verifierInformation error:(NSError * __autoreleasing *)error;
 
 // Used for verifying non-update data (like release notes)
-- (BOOL)verifyData:(NSData *)data signatures:(SUSignatures *)signatures fileKind:(NSString *)fileKind verifierInformation:(SPUVerifierInformation * _Nullable)verifierInformation error:(NSError * __autoreleasing *)error;
+- (BOOL)verifyData:(NSData *)data signatures:(SUSignatures *)signatures fileKind:(SUSignatureVerifierFileKind)fileKind verifierInformation:(SPUVerifierInformation * _Nullable)verifierInformation error:(NSError * __autoreleasing *)error;
 
 @end
 

@@ -25,6 +25,7 @@ static NSString *SUAppcastItemDateStringKey = @"dateString";
 static NSString *SUAppcastItemDeltaUpdatesKey = @"deltaUpdates";
 static NSString *SUAppcastItemDisplayVersionStringKey = @"displayVersionString";
 static NSString *SUAppcastItemSignaturesKey = @"signatures";
+static NSString *SUAppcastItemMLDSASignatureURLKey = @"mlDsaSignatureURL";
 static NSString *SUAppcastItemReleaseNotesSignaturesKey = @"releaseNotesSignatures";
 static NSString *SUAppcastItemFileURLKey = @"fileURL";
 static NSString *SUAppcastItemInfoURLKey = @"infoURL";
@@ -49,6 +50,7 @@ static NSString *SUAppcastItemSigningValidationStatusKey = @"SUAppcastItemSignin
 @interface SUAppcastItem ()
 
 @property (readonly, nonatomic, nullable) SUSignatures *signatures;
+@property (readonly, nonatomic, nullable) NSURL *mlDsaSignatureURL;
 @property (readonly, nonatomic, nullable) SUSignatures *releaseNotesSignatures;
 @property (readonly, nonatomic) uint64_t releaseNotesContentLength;
 
@@ -72,6 +74,7 @@ static NSString *SUAppcastItemSigningValidationStatusKey = @"SUAppcastItemSignin
 @synthesize deltaUpdates = _deltaUpdates;
 @synthesize displayVersionString = _displayVersionString;
 @synthesize signatures = _signatures;
+@synthesize mlDsaSignatureURL = _mlDsaSignatureURL;
 @synthesize releaseNotesSignatures = _releaseNotesSignatures;
 @synthesize releaseNotesContentLength = _releaseNotesContentLength;
 @synthesize fileURL = _fileURL;
@@ -115,6 +118,7 @@ static NSString *SUAppcastItemSigningValidationStatusKey = @"SUAppcastItemSignin
         _dateString = [(NSString *)[decoder decodeObjectOfClass:[NSString class] forKey:SUAppcastItemDateStringKey] copy];
         _displayVersionString = [(NSString *)[decoder decodeObjectOfClass:[NSString class] forKey:SUAppcastItemDisplayVersionStringKey] copy];
         _signatures = (SUSignatures *)[decoder decodeObjectOfClass:[SUSignatures class] forKey:SUAppcastItemSignaturesKey];
+        _mlDsaSignatureURL = [decoder decodeObjectOfClass:[NSURL class] forKey:SUAppcastItemMLDSASignatureURLKey];
         _releaseNotesSignatures = (SUSignatures *)[decoder decodeObjectOfClass:[SUSignatures class] forKey:SUAppcastItemReleaseNotesSignaturesKey];
         _fileURL = [decoder decodeObjectOfClass:[NSURL class] forKey:SUAppcastItemFileURLKey];
         _infoURL = [decoder decodeObjectOfClass:[NSURL class] forKey:SUAppcastItemInfoURLKey];
@@ -213,6 +217,10 @@ static NSString *SUAppcastItemSigningValidationStatusKey = @"SUAppcastItemSignin
     
     if (_signatures != nil) {
         [encoder encodeObject:_signatures forKey:SUAppcastItemSignaturesKey];
+    }
+    
+    if (_mlDsaSignatureURL != nil) {
+        [encoder encodeObject:_mlDsaSignatureURL forKey:SUAppcastItemMLDSASignatureURLKey];
     }
     
     if (_releaseNotesSignatures != nil) {
@@ -639,11 +647,34 @@ static NSString *SPUSanitizeUntrustedVersionString(NSString *versionString, NSSt
         }
         if (enclosure) {
             _signatures = [[SUSignatures alloc] initWithEd:[enclosure objectForKey:SUAppcastAttributeEDSignature]
+                                                     mlDsa:[enclosure objectForKey:SUAppcastAttributeMLDSASignature]
+                                              sha512Digest:[enclosure objectForKey:SUAppcastAttributeSHA512Digest]
 #if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
                                                        dsa:[enclosure objectForKey:SUAppcastAttributeDSASignature]
 #endif
             ];
             _osString = [enclosure objectForKey:SUAppcastAttributeOsType];
+            
+            NSString *mlDsaSignatureURLString = [enclosure objectForKey:SUAppcastAttributeMLDSASignatureURL];
+            if (mlDsaSignatureURLString != nil && _fileURL != nil) {
+                NSURL *mlDsaSignatureURL = [NSURL URLWithString:mlDsaSignatureURLString relativeToURL:_fileURL];
+                
+                if (mlDsaSignatureURL == nil || ([mlDsaSignatureURL.scheme caseInsensitiveCompare:@"http"] != NSOrderedSame && [mlDsaSignatureURL.scheme caseInsensitiveCompare:@"https"] != NSOrderedSame)) {
+                    if (error != NULL) {
+                        *error = [NSString stringWithFormat:@"ML-DSA signature URL must have a http or https URL scheme: %@", mlDsaSignatureURLString];
+                    }
+                    return nil;
+                }
+                
+                if (_signatures.sha512DigestStatus != SUSigningInputStatusPresent) {
+                    if (error != NULL) {
+                        *error = [NSString stringWithFormat:@"Feed item's enclosure must have a valid %@ when %@ is specified", SUAppcastAttributeSHA512Digest, SUAppcastAttributeMLDSASignatureURL];
+                    }
+                    return nil;
+                }
+                
+                _mlDsaSignatureURL = mlDsaSignatureURL;
+            }
         }
 
         _versionString = [(NSString *)newVersion copy];
@@ -844,6 +875,8 @@ static NSString *SPUSanitizeUntrustedVersionString(NSString *versionString, NSSt
             }
             
             _releaseNotesSignatures = [[SUSignatures alloc] initWithEd:[releaseNotesLinkDictionary objectForKey:SUAppcastAttributeEDSignature]
+                                                                 mlDsa:nil
+                                                          sha512Digest:[releaseNotesLinkDictionary objectForKey:SUAppcastAttributeSHA512Digest]
     #if SPARKLE_BUILD_LEGACY_DSA_SUPPORT
                                                        dsa:nil
     #endif

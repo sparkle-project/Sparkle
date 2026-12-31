@@ -9,6 +9,7 @@
 #import "SPUUpdateDriver.h"
 #import "SPUUserDriver.h"
 #import "SUHost.h"
+#import "SUSignatures.h"
 #import "SUConstants.h"
 #import "SPUUpdaterDelegate.h"
 #import "SUAppcastItem.h"
@@ -83,6 +84,7 @@ static BOOL SPUUpdateRequiresUserAttentionBeforeDownloading(SUAppcastItem *updat
     BOOL _userInitiated;
     BOOL _startedResumingInstallingUpdate;
     BOOL _startedResumingDownloadedUpdate;
+    BOOL _downloadedDetachedSignature;
     BOOL _installerDidFinishPreparation;
     BOOL _showingUpdate;
     BOOL _showingUserInitiatedProgress;
@@ -619,11 +621,30 @@ static BOOL SPUUpdateRequiresUserAttentionBeforeDownloading(SUAppcastItem *updat
     }
 }
 
-#pragma mark - Downloading (a no-op UI-wise while still silently downloading in automatic mode)
+#pragma mark - Downloading
 
 - (void)downloadUpdateFromAppcastItem:(SUAppcastItem *)updateItem secondaryAppcastItem:(SUAppcastItem * _Nullable)secondaryUpdateItem inBackground:(BOOL)background SPU_OBJC_DIRECT
 {
-    _downloadDriver = [[SPUDownloadDriver alloc] initWithUpdateItem:updateItem secondaryUpdateItem:secondaryUpdateItem host:_host userAgent:_userAgent httpHeaders:_httpHeaders inBackground:background delegate:self];
+    // Clean up any previous download driver we are about to replace (e.g. from a failed delta update or removing a superseded update)
+    // We don't need to wait for this to complete because the new download driver doesn't share any state with the previous one
+    [_downloadDriver cleanup:^{}];
+    
+    _downloadedDetachedSignature = NO;
+    
+    // First download detached file signature (if no inline signature is present)
+    NSURL *mlDsaSignatureURL = updateItem.mlDsaSignatureURL;
+    if (mlDsaSignatureURL != nil && updateItem.signatures.mlDsaSignatureStatus == SUSigningInputStatusAbsent && _host.publicKeys.mlDsaPubKeyStatus == SUSigningInputStatusPresent) {
+        _downloadDriver = [[SPUDownloadDriver alloc] initWithRequestURL:mlDsaSignatureURL host:_host userAgent:_userAgent httpHeaders:_httpHeaders inBackground:background cachePolicy:NSURLRequestReloadIgnoringLocalCacheData delegate:self];
+        
+        [_downloadDriver downloadFile];
+    } else {
+        [self downloadArchiveFromAppcastItem:updateItem secondaryAppcastItem:secondaryUpdateItem signatures:updateItem.signatures inBackground:background];
+    }
+}
+
+- (void)downloadArchiveFromAppcastItem:(SUAppcastItem *)updateItem secondaryAppcastItem:(SUAppcastItem * _Nullable)secondaryUpdateItem signatures:(SUSignatures * _Nullable)signatures inBackground:(BOOL)background SPU_OBJC_DIRECT
+{
+    _downloadDriver = [[SPUDownloadDriver alloc] initWithUpdateItem:updateItem secondaryUpdateItem:secondaryUpdateItem signatures:signatures host:_host userAgent:_userAgent httpHeaders:_httpHeaders inBackground:background delegate:self];
     
     id updater = _updater;
     id<SPUUpdaterDelegate> updaterDelegate = _updaterDelegate;
@@ -637,7 +658,9 @@ static BOOL SPUUpdateRequiresUserAttentionBeforeDownloading(SUAppcastItem *updat
 
 - (void)downloadDriverWillBeginDownload
 {
-    if (_installMode != SPUUpdateDriverInstallModeShowingUI) {
+    // If a detached signature file needs to be downloaded we only show UI progress before that download,
+    // but not again when we have to download the update item
+    if (_installMode != SPUUpdateDriverInstallModeShowingUI || _downloadedDetachedSignature) {
         return;
     }
     
@@ -671,8 +694,44 @@ static BOOL SPUUpdateRequiresUserAttentionBeforeDownloading(SUAppcastItem *updat
     [_userDriver showDownloadDidReceiveDataOfLength:length];
 }
 
+- (void)downloadDriverDidDownloadData:(SPUDownloadData *)downloadData
+{
+    // Check if user canceled update
+    if (_aborted) {
+        return;
+    }
+    
+    NSString *mlDsaSignature = [[NSString alloc] initWithData:downloadData.data encoding:NSUTF8StringEncoding];
+    SUSignatures *signatures = [_updateItem.signatures signaturesWithMLDSASignature:mlDsaSignature];
+    
+    if (signatures.mlDsaSignatureStatus != SUSigningInputStatusPresent) {
+        NSError *signatureError = [NSError errorWithDomain:SUSparkleErrorDomain code:SUDownloadError userInfo:@{
+            NSLocalizedDescriptionKey: [NSString stringWithFormat:@"The file downloaded from %@ is not a valid ML-DSA signature.", downloadData.URL.absoluteString],
+            NSURLErrorFailingURLErrorKey: downloadData.URL
+        }];
+        
+        [self downloadDriverDidFailToDownloadFileWithError:[NSError errorWithDomain:SUSparkleErrorDomain code:SUDownloadError userInfo:@{
+            NSLocalizedDescriptionKey: SULocalizedStringFromTableInBundle(@"An error occurred while downloading the update. Please try again later.", SPARKLE_TABLE, SUSparkleBundle(), nil),
+            NSUnderlyingErrorKey: signatureError,
+            NSURLErrorFailingURLErrorKey: downloadData.URL
+        }]];
+        return;
+    }
+    
+    BOOL backgroundDownload = _downloadDriver.inBackground;
+    [_downloadDriver cleanup:^{}];
+    
+    _downloadedDetachedSignature = YES;
+    [self downloadArchiveFromAppcastItem:_updateItem secondaryAppcastItem:_secondaryUpdateItem signatures:signatures inBackground:backgroundDownload];
+}
+
 - (void)downloadDriverDidDownloadUpdate:(SPUDownloadedUpdate *)downloadedUpdate
 {
+    // Check if user canceled update
+    if (_aborted) {
+        return;
+    }
+    
     // Use a new update group for our next downloaded update
     // We could restrict this to when the appcast was downloaded in the background,
     // but it shouldn't matter.
@@ -693,6 +752,11 @@ static BOOL SPUUpdateRequiresUserAttentionBeforeDownloading(SUAppcastItem *updat
 
 - (void)downloadDriverDidFailToDownloadFileWithError:(NSError *)error
 {
+    // Check if user canceled update
+    if (_aborted) {
+        return;
+    }
+    
     if ([_updateItem isDeltaUpdate]) {
         SULog(SULogLevelError, @"Failed to download delta update. Falling back to regular update...");
         SULogError(error);

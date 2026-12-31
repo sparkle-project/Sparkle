@@ -30,12 +30,12 @@ static BOOL applyBinaryDeltaToFile(NSString *patchFile, NSString *sourceFilePath
     return success;
 }
 
-BOOL applyBinaryDelta(NSString *source, NSString *finalDestination, NSString *patchFile, BOOL verbose, void (^progressCallback)(double progress), NSError *__autoreleasing *error)
+BOOL applyBinaryDelta(NSString *source, NSString *finalDestination, NSString *patchFile, SUBinaryDeltaMajorVersion minimumMajorVersion, BOOL verbose, void (^progressCallback)(double progress), NSError *__autoreleasing *error)
 {
     // Ensure before/after hash data from the header is not freed
     NS_VALID_UNTIL_END_OF_SCOPE SPUDeltaArchiveHeader *header = nil;
-    id<SPUDeltaArchiveProtocol> archive = SPUDeltaArchiveReadPatchAndHeader(patchFile, &header);
-    if (archive.error != nil) {
+    id<SPUDeltaArchiveProtocol> archive = SPUDeltaArchiveReadPatchAndHeader(patchFile, minimumMajorVersion, &header);
+    if (header == nil) {
         if (error != NULL) {
             *error = archive.error;
         }
@@ -60,6 +60,13 @@ BOOL applyBinaryDelta(NSString *source, NSString *finalDestination, NSString *pa
     if (majorDiffVersion < SUBinaryDeltaMajorVersionFirstSupported) {
         if (error != NULL) {
             *error = [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileReadCorruptFileError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"Applying version %u patches is no longer supported.", majorDiffVersion] }];
+        }
+        return NO;
+    }
+
+    if (majorDiffVersion < minimumMajorVersion) {
+        if (error != NULL) {
+            *error = [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileReadCorruptFileError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"This patch version (%u) is not allowed. Patches must be version %u or later.", majorDiffVersion, minimumMajorVersion] }];
         }
         return NO;
     }

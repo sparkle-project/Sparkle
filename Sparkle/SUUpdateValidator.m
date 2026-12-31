@@ -48,7 +48,7 @@
     
     if (!publicKeys.hasAnyKeys) {
         if (error != NULL) {
-            *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUInsufficientSigningError userInfo:@{ NSLocalizedDescriptionKey: @"Failed to validate update before unarchiving because no (Ed)DSA public key was found in the old app" }];
+            *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUInsufficientSigningError userInfo:@{ NSLocalizedDescriptionKey: @"Failed to validate update before unarchiving because no public key was found in the old app" }];
         }
         
         return NO;
@@ -74,29 +74,37 @@
     }
     
     if (fallbackOnCodeSigning) {
-        SULog(SULogLevelError, @"Failed to validate update archive with (Ed)DSA signing. Trying fallback with Apple notarized code signing verification: %@", dsaVerificationError);
-        
-        // (Ed)DSA validation failed + signed archives are required + regular app update
-        // As fallback for key rotation, check if the archive is notarized with a team ID that matches the host
-        NSError *codeSignError = nil;
-        NSURL *downloadURL = [NSURL fileURLWithPath:_downloadPath isDirectory:NO];
-        
-        if (![SUCodeSigningVerifier codeSignatureIsNotarizedAtDownloadURL:downloadURL andMatchesTeamIDFromOldBundleURL:_host.bundle.bundleURL error:&codeSignError]) {
-            SULog(SULogLevelError, @"Failed to validate update archive with notarized code signing fallback: %@", codeSignError);
+        // Apple code signing verification isn't currently post-quantum safe. We may revisit this policy.
+        if (publicKeys.mlDsaPubKeyStatus != SUSigningInputStatusAbsent) {
+            NSError *fallbackUnavailableError = [NSError errorWithDomain:SUSparkleErrorDomain code:SUValidationError userInfo:@{ NSLocalizedDescriptionKey: @"Falling back to Apple code signing verification is unavailable because the old app uses an ML-DSA public key. The update archive must be signed with the keys that match the old app's public keys." }];
+            SULog(SULogLevelError, @"Failed to validate update archive with Sparkle signing: %@. %@", dsaVerificationError, fallbackUnavailableError.localizedDescription);
             
-            if (codeSignError != nil) {
-                [underlyingErrors addObject:codeSignError];
-            }
+            [underlyingErrors addObject:fallbackUnavailableError];
         } else {
-            _prevalidatedSignature = YES;
-            _validatedDownloadUsingCodeSigning = YES;
-            return YES;
+            SULog(SULogLevelError, @"Failed to validate update archive with (Ed)DSA signing. Trying fallback with Apple notarized code signing verification: %@", dsaVerificationError);
+            
+            // (Ed)DSA validation failed + signed archives are required + regular app update
+            // As fallback for key rotation, check if the archive is notarized with a team ID that matches the host
+            NSError *codeSignError = nil;
+            NSURL *downloadURL = [NSURL fileURLWithPath:_downloadPath isDirectory:NO];
+            
+            if (![SUCodeSigningVerifier codeSignatureIsNotarizedAtDownloadURL:downloadURL andMatchesTeamIDFromOldBundleURL:_host.bundle.bundleURL error:&codeSignError]) {
+                SULog(SULogLevelError, @"Failed to validate update archive with notarized code signing fallback: %@", codeSignError);
+                
+                if (codeSignError != nil) {
+                    [underlyingErrors addObject:codeSignError];
+                }
+            } else {
+                _prevalidatedSignature = YES;
+                _validatedDownloadUsingCodeSigning = YES;
+                return YES;
+            }
         }
     }
     
     if (error != NULL) {
         NSMutableDictionary<NSString *, id> *userInfo = [[NSMutableDictionary alloc] init];
-        userInfo[NSLocalizedDescriptionKey] = [NSString stringWithFormat:@"(Ed)DSA signature validation before unarchiving failed for update %@", _downloadPath];
+        userInfo[NSLocalizedDescriptionKey] = [NSString stringWithFormat:@"Sparkle signing signature validation before unarchiving failed for update %@", _downloadPath];
         
         if (dsaVerificationError != nil) {
             // This is the primary error
@@ -144,20 +152,20 @@
         // Check to see if we have a package or bundle to validate
         if (isPackage) {
             // If we get here, then the appcast installation type was lying to us.. This error will be caught later when starting the installer.
-            // For package type updates, all we do is check if the EdDSA signature is valid
+            // For package type updates, all we do is check if the Sparkle signing signature is valid
             NSError *innerError = nil;
             SUPublicKeys *publicKeys = host.publicKeys;
             BOOL validationCheckSuccess = [SUSignatureVerifier validatePath:downloadPath withSignatures:signatures withPublicKeys:publicKeys verifierInformation:_verifierInformation error:&innerError];
             if (!validationCheckSuccess) {
                 if (error != NULL) {
-                    *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUValidationError userInfo:@{ NSLocalizedDescriptionKey: @"EdDSA signature validation of the package failed. The update contains an installer package, and valid EdDSA signatures are mandatory for all installer packages. The update will be rejected. Sign the installer with a valid EdDSA key or use an .app bundle update instead.", NSUnderlyingErrorKey: innerError }];
+                    *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUValidationError userInfo:@{ NSLocalizedDescriptionKey: @"Sparkle signing signature validation of the package failed. The update contains an installer package, and valid Sparkle signing signatures are mandatory for all installer packages. The update will be rejected. Sign the installer with a valid Sparkle signing key or use an .app bundle update instead.", NSUnderlyingErrorKey: innerError }];
                 }
             }
             return validationCheckSuccess;
         } else
 #endif
         {
-            // For application bundle updates, we check both the EdDSA and Apple code signing signatures
+            // For application bundle updates, we check both Sparkle signing and Apple code signing signatures
             return [self validateUpdateForHost:host downloadedToPath:downloadPath newBundleURL:installSourceURL signatures:signatures error:error];
         }
     }
@@ -177,7 +185,10 @@
         SUHost *newHost = [[SUHost alloc] initWithBundle:newBundle];
         
         SUPublicKeys *publicKeys = host.publicKeys;
-        SUPublicKeys *newPublicKeys = newHost.publicKeys;
+        // Leave out the new ML-DSA key if the old app doesn't use ML-DSA, because we may not have downloaded
+        // the detached signature needed by the _validatedDownloadUsingCodeSigning check below.
+        // If the old app does use ML-DSA, the key is needed to check that it isn't being removed.
+        SUPublicKeys *newPublicKeys = [newHost publicKeysIncludingMLDSA:(publicKeys.mlDsaPubKeyStatus != SUSigningInputStatusAbsent)];
         
         BOOL oldHasAnyDSAKey = NO;
         BOOL newHasAnyDSAKey = NO;
@@ -186,7 +197,7 @@
         
         [self getHostIsCodeSigned:&hostIsCodeSigned updateIsCodeSigned:&updateIsCodeSigned hostHasAnyDSAKey:&oldHasAnyDSAKey updateHasAnyDSAKey:&newHasAnyDSAKey migratesDSAKeys:NULL hostPublicKeys:publicKeys updatePublicKeys:newPublicKeys hostBundleURL:host.bundle.bundleURL updateBundleURL:installSourceURL];
         
-        if (![self passesBasicUpdatePolicyWithHostIsCodeSigned:hostIsCodeSigned updateIsCodeSigned:updateIsCodeSigned hostHasAnyDSAKey:oldHasAnyDSAKey updateHasAnyDSAKey:newHasAnyDSAKey error:error]) {
+        if (![self passesBasicUpdatePolicyWithHostIsCodeSigned:hostIsCodeSigned updateIsCodeSigned:updateIsCodeSigned hostHasAnyDSAKey:oldHasAnyDSAKey updateHasAnyDSAKey:newHasAnyDSAKey hostMLDSAPubKeyStatus:publicKeys.mlDsaPubKeyStatus updateMLDSAPubKeyStatus:newPublicKeys.mlDsaPubKeyStatus error:error]) {
             return NO;
         }
         
@@ -208,17 +219,17 @@
         }
         
         if (_validatedDownloadUsingCodeSigning) {
-            // Old EdDSA key failed on download archive, and Apple Code signing validation was used as a fallback (with SUVerifyUpdateBeforeExtraction set to YES),
+            // Old Sparkle signing key failed on download archive, and Apple Code signing validation was used as a fallback (with SUVerifyUpdateBeforeExtraction set to YES),
             // which means the developer may be rotating keys.
-            // So we must validate new EdDSA key with the new download.
-            // This is a policy to ensure the next update can be updatable with the new EdDSA key (not a security measure).
+            // So we must validate new Sparkle signing key with the new download.
+            // This is a policy to ensure the next update can be updatable with the new Sparkle signing key (not a security measure).
             NSError *validateInnerError = nil;
             BOOL validationCheckSuccess = [SUSignatureVerifier validatePath:downloadPath withSignatures:signatures withPublicKeys:newPublicKeys verifierInformation:_verifierInformation error:&validateInnerError];
             if (!validationCheckSuccess) {
                 if (error != NULL) {
                     NSMutableDictionary *userInfo = [NSMutableDictionary dictionary];
                     
-                    userInfo[NSLocalizedDescriptionKey] = @"(Ed)DSA signature validation failed after using Apple code signing to validate the update archive. The update has a public (Ed)DSA key, but the public key shipped with the update doesn't match the signature. To prevent future problems, the update will be rejected.";
+                    userInfo[NSLocalizedDescriptionKey] = @"Sparkle signing signature validation failed after using Apple code signing to validate the update archive. The update has a public Sparkle signing key, but the public key shipped with the update doesn't match the signature. To prevent future problems, the update will be rejected.";
                     
                     if (validateInnerError != nil) {
                         userInfo[NSUnderlyingErrorKey] = validateInnerError;
@@ -268,12 +279,19 @@
 }
 
 // This is not essential for security, only a policy
-- (BOOL)passesBasicUpdatePolicyWithHostIsCodeSigned:(BOOL)hostIsCodeSigned updateIsCodeSigned:(BOOL)updateIsCodeSigned hostHasAnyDSAKey:(BOOL)hostHasAnyDSAKey updateHasAnyDSAKey:(BOOL)updateHasAnyDSAKey error:(NSError * __autoreleasing *)error SPU_OBJC_DIRECT
+- (BOOL)passesBasicUpdatePolicyWithHostIsCodeSigned:(BOOL)hostIsCodeSigned updateIsCodeSigned:(BOOL)updateIsCodeSigned hostHasAnyDSAKey:(BOOL)hostHasAnyDSAKey updateHasAnyDSAKey:(BOOL)updateHasAnyDSAKey hostMLDSAPubKeyStatus:(SUSigningInputStatus)hostMLDSAPubKeyStatus updateMLDSAPubKeyStatus:(SUSigningInputStatus)updateMLDSAPubKeyStatus error:(NSError * __autoreleasing *)error SPU_OBJC_DIRECT
 {
-    // Don't allow removal of (Ed)DSA keys
-    if (hostHasAnyDSAKey && !updateHasAnyDSAKey) {
+    // Don't allow removal of (Ed)DSA keys, unless the ML-DSA key is kept
+    if (hostHasAnyDSAKey && !updateHasAnyDSAKey && (hostMLDSAPubKeyStatus == SUSigningInputStatusAbsent || updateMLDSAPubKeyStatus != SUSigningInputStatusPresent)) {
         if (error != NULL) {
-            *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUValidationError userInfo:@{ NSLocalizedDescriptionKey: @"A public (Ed)DSA key was found in the old bundle but no public (Ed)DSA key was found in the new update. Sparkle only supports rotation, but not removal of (Ed)DSA keys. Please add an EdDSA key to the new app." }];
+            *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUValidationError userInfo:@{ NSLocalizedDescriptionKey: @"A public Sparkle signing key was found in the old bundle but no public Sparkle signing key was found in the new update. Sparkle only supports rotation, but not removal of Sparkle signing keys. Please add a Sparkle signing key to the new app." }];
+        }
+        return NO;
+    }
+    
+    if (hostMLDSAPubKeyStatus != SUSigningInputStatusAbsent && updateMLDSAPubKeyStatus != SUSigningInputStatusPresent) {
+        if (error != NULL) {
+            *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUValidationError userInfo:@{ NSLocalizedDescriptionKey: @"A public ML-DSA key was found in the old bundle but no valid public ML-DSA key was found in the new update. Sparkle only supports rotation, but not removal of ML-DSA keys. Please add a valid ML-DSA key to the new app." }];
         }
         return NO;
     }
@@ -300,6 +318,7 @@
  *
  *  * old and new Code Signing identity are the same and valid
  *
+ *  This validation path isn't supported for ML-DSA because old apps with an ML-DSA key are always validated before extraction
  */
 - (BOOL)validateUpdateForHost:(SUHost *)host downloadedToPath:(NSString *)downloadedPath newBundleURL:(NSURL *)newBundleURL signatures:(SUSignatures *)signatures error:(NSError * __autoreleasing *)error SPU_OBJC_DIRECT
 {
@@ -314,7 +333,10 @@
     SUPublicKeys *publicKeys = host.publicKeys;
 
     SUHost *newHost = [[SUHost alloc] initWithBundle:newBundle];
-    SUPublicKeys *newPublicKeys = newHost.publicKeys;
+    // Through this validation path, the old app cannot contain an ML-DSA public key
+    // So validation must be done without ML-DSA for the public keys in the new update
+    // If the old app doesn't use ML-DSA we may not have downloaded the detached signature to validate.
+    SUPublicKeys *newPublicKeys = [newHost publicKeysIncludingMLDSA:NO];
     
     _verifierInformation.actualVersion = newHost.version;
     
@@ -326,7 +348,7 @@
     
     [self getHostIsCodeSigned:&hostIsCodeSigned updateIsCodeSigned:&updateIsCodeSigned hostHasAnyDSAKey:&oldHasAnyDSAKey updateHasAnyDSAKey:&newHasAnyDSAKey migratesDSAKeys:&migratesDSAKeys hostPublicKeys:publicKeys updatePublicKeys:newPublicKeys hostBundleURL:host.bundle.bundleURL updateBundleURL:newHost.bundle.bundleURL];
     
-    if (![self passesBasicUpdatePolicyWithHostIsCodeSigned:hostIsCodeSigned updateIsCodeSigned:updateIsCodeSigned hostHasAnyDSAKey:oldHasAnyDSAKey updateHasAnyDSAKey:newHasAnyDSAKey error:error]) {
+    if (![self passesBasicUpdatePolicyWithHostIsCodeSigned:hostIsCodeSigned updateIsCodeSigned:updateIsCodeSigned hostHasAnyDSAKey:oldHasAnyDSAKey updateHasAnyDSAKey:newHasAnyDSAKey hostMLDSAPubKeyStatus:publicKeys.mlDsaPubKeyStatus updateMLDSAPubKeyStatus:newPublicKeys.mlDsaPubKeyStatus error:error]) {
         return NO;
     }
 

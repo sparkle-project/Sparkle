@@ -51,6 +51,7 @@
     NSBundle *_applicationBundle;
     id<SUInstallerConnectionProtocol> _installerConnection;
     SUAppcastItem *_updateItem;
+    SUSignatures *_signatures;
     NSData *_updateURLBookmarkData;
     NSError *_installerError;
     
@@ -219,6 +220,7 @@
 - (void)extractDownloadedUpdate:(SPUDownloadedUpdate *)downloadedUpdate silently:(BOOL)silently completion:(void (^)(NSError * _Nullable))completionHandler
 {
     _updateItem = downloadedUpdate.updateItem;
+    _signatures = downloadedUpdate.signatures;
     _updateURLBookmarkData = downloadedUpdate.downloadBookmarkData;
     
     _currentStage = SPUInstallerNotStarted;

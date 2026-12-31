@@ -37,7 +37,7 @@ If the installer doesn't receive the "hello" message from the agent in a certain
 When the updater attempts to set up a connection to the installer, after a certain threshold, if the installation hasn't progressed from not beginning (i.e, extraction hasn't begun), then the updater aborts the installation.
 
 ### Installation Data
-After the installer launches, the updater creates a connection to the installer and sends installation data to the installer using the `SPUInstallationData` message. This data includes the bundle application path to relaunch, the path to the bundle to update and replace, Ed(DSA) signature from the appcast item, decryption password for dmg if available, the path to the downloaded directory and name of the downloaded item, and the type of expected installation.
+After the installer launches, the updater creates a connection to the installer and sends installation data to the installer using the `SPUInstallationData` message. This data includes the bundle application path to relaunch, the path to the bundle to update and replace, Sparkle signing signatures (EdDSA and ML-DSA) for the update, decryption password for dmg if available, the path to the downloaded directory and name of the downloaded item, and the type of expected installation.
 
 The installer takes note of all this information, but it moves the downloaded item into a update directory it chooses for itself. This is for two reasons:
 
@@ -49,7 +49,7 @@ After the installer moves the downloaded item, it makes sure the item is not a s
 ### Update Extraction
 After the installer receives the input installation data, it starts extracting the update. The installer first sends a `SPUExtractionStarted` message.
 
-If the unarchiver requires EdDSA validation before extraction (binary delta archives do) or if the expected installation type is a package type, then before starting the unarchiver, validation is checked to make sure the signature for the archive is valid. If the signature is not valid, then a `SPUArchiveExtractionFailed` message is sent to the updater (see below on what happens after that). We can't require validation before extracting for normal application updates because they allow changes to EdDSA keys. Delta updates are fine however because if those fail, then a full update can be tried.
+If the unarchiver requires Sparkle signing validation before extraction (binary delta archives do) or if the expected installation type is a package type, then before starting the unarchiver, validation is checked to make sure the signature for the archive is valid. If the signature is not valid, then a `SPUArchiveExtractionFailed` message is sent to the updater (see below on what happens after that). We can't require validation before extracting for normal application updates because they allow changes to Sparkle signing keys. Delta updates are fine however because if those fail, then a full update can be tried.
 
 After extraction starts, one or more `SPUExtractedArchiveWithProgress` messages indicating the unarchival progress are sent back to the updater. On failure, the installer will send `SPUArchiveExtractionFailed`. In the updater, if the update is a delta update and extraction fails, then the full archive is downloaded and we go back to the "Sending Installation Data" section to re-send the data and begin extraction again. If the update is not a delta update and extraction fails on the other hand, then the updater aborts causing the installer to abort as well.
 

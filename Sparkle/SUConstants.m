@@ -33,6 +33,7 @@ NSString *const SUSignedFeedFailureExpirationIntervalKey = @"SUSignedFeedFailure
 NSString *const SUPublicDSAKeyKey = @"SUPublicDSAKey";
 NSString *const SUPublicDSAKeyFileKey = @"SUPublicDSAKeyFile";
 NSString *const SUPublicEDKeyKey = @"SUPublicEDKey";
+NSString *const SUPublicMLDSAKeyKey = @"SUPublicMLDSAKey";
 NSString *const SURequireSignedFeedKey = @"SURequireSignedFeed";
 NSString *const SURequireFeedBundleIdentifierKey = @"SURequireFeedBundleIdentifier";
 NSString *const SUVerifyUpdateBeforeExtractionKey = @"SUVerifyUpdateBeforeExtraction";
@@ -66,6 +67,9 @@ NSString *const SUAppcastAttributeDeltaFromSparkleLocales = @"sparkle:deltaFromS
 NSString *const SUAppcastAttributeDSASignature = @"sparkle:dsaSignature";
 #endif
 NSString *const SUAppcastAttributeEDSignature = @"sparkle:edSignature";
+NSString *const SUAppcastAttributeMLDSASignature = @"sparkle:mlDsaSignature";
+NSString *const SUAppcastAttributeMLDSASignatureURL = @"sparkle:mlDsaSignatureURL";
+NSString *const SUAppcastAttributeSHA512Digest = @"sparkle:sha512Digest";
 NSString *const SUAppcastAttributeShortVersionString = @"sparkle:shortVersionString";
 NSString *const SUAppcastAttributeVersion = @"sparkle:version";
 NSString *const SUAppcastAttributeOsType = @"sparkle:os";
