@@ -348,6 +348,24 @@ NSString *const SUUpdaterAppcastNotificationKey = @"SUUpdaterAppCastNotification
         return NO;
     }
 
+    BOOL verifyBeforeExtractionForceEnabled = NO;
+    [_host verifiesUpdateBeforeExtractionAndIsForceEnabled:&verifyBeforeExtractionForceEnabled];
+    if (verifyBeforeExtractionForceEnabled) {
+        if (error != NULL) {
+            *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUInvalidUpdaterError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"%@ cannot be disabled if %@ is specified for %@. Remove %@ from the Info.plist, because it is always enabled when an ML-DSA public key is used. Visit Sparkle's documentation for more information: https://sparkle-project.org/documentation/customization/", SUVerifyUpdateBeforeExtractionKey, SUPublicMLDSAKeyKey, hostName, SUVerifyUpdateBeforeExtractionKey] }];
+        }
+        return NO;
+    }
+
+    BOOL requireFeedBundleIdentifierForceEnabled = NO;
+    [_host requiresFeedBundleIdentifierAndIsForceEnabled:&requireFeedBundleIdentifierForceEnabled];
+    if (requireFeedBundleIdentifierForceEnabled) {
+        if (error != NULL) {
+            *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUInvalidUpdaterError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"%@ cannot be disabled if %@ is enabled and %@ is specified for %@. Remove %@ from the Info.plist, because it is always enabled for signed feeds when an ML-DSA public key is used. Visit Sparkle's documentation for more information: https://sparkle-project.org/documentation/customization/", SURequireFeedBundleIdentifierKey, SURequireSignedFeedKey, SUPublicMLDSAKeyKey, hostName, SURequireFeedBundleIdentifierKey] }];
+        }
+        return NO;
+    }
+
     if (!hasAnyPublicKey) {
         if ((feedURL != nil && !servingOverHttps) || ![SUCodeSigningVerifier bundleAtURLIsCodeSigned:[[self hostBundle] bundleURL]]) {
             if (error != NULL) {

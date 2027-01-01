@@ -50,6 +50,9 @@ SUHostDefinitionAttribute
 @property (nonatomic, readonly) BOOL allowsKeyRotationBeforeExtraction;
 @property (nonatomic, readonly) BOOL allowsPackageUpdates;
 
+- (BOOL)requiresFeedBundleIdentifierAndIsForceEnabled:(BOOL * _Nullable)forceEnabled;
+- (BOOL)verifiesUpdateBeforeExtractionAndIsForceEnabled:(BOOL * _Nullable)forceEnabled;
+
 - (nullable id)objectForInfoDictionaryKey:(NSString *)key ofClass:(Class)aClass;
 - (nullable NSNumber *)boolNumberForInfoDictionaryKey:(NSString *)key;
 - (BOOL)boolForInfoDictionaryKey:(NSString *)key;

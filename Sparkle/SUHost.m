@@ -278,14 +278,66 @@ static void *SUHostObservableContext = &SUHostObservableContext;
     return [self boolForInfoDictionaryKey:SURequireSignedFeedKey];
 }
 
+- (BOOL)requiresFeedBundleIdentifierAndIsForceEnabled:(BOOL * _Nullable)forceEnabled
+{
+    if (forceEnabled != NULL) {
+        *forceEnabled = NO;
+    }
+    
+    NSNumber *requireFeedBundleIdentifier = [self boolNumberForInfoDictionaryKey:SURequireFeedBundleIdentifierKey];
+    
+    if (!self.requiresSignedAppcast) {
+        return requireFeedBundleIdentifier.boolValue;
+    }
+    
+    BOOL hasPublicMLDSAKey = ([self publicMLDSAKey] != nil);
+    if (!hasPublicMLDSAKey) {
+        return requireFeedBundleIdentifier.boolValue;
+    }
+
+    // If appcast signing is on and ML-DSA public key is used, this setting is force enabled
+    
+    if (requireFeedBundleIdentifier != nil && !requireFeedBundleIdentifier.boolValue) {
+        if (forceEnabled != NULL) {
+            *forceEnabled = YES;
+        }
+    }
+    
+    return YES;
+}
+
 - (BOOL)requiresFeedBundleIdentifier
 {
-    return ([self publicMLDSAKey] != nil && self.requiresSignedAppcast) || [self boolForInfoDictionaryKey:SURequireFeedBundleIdentifierKey];
+    return [self requiresFeedBundleIdentifierAndIsForceEnabled:NULL];
+}
+
+- (BOOL)verifiesUpdateBeforeExtractionAndIsForceEnabled:(BOOL * _Nullable)forceEnabled
+{
+    if (forceEnabled != NULL) {
+        *forceEnabled = NO;
+    }
+    
+    NSNumber *verifyUpdateBeforeExtraction = [self boolNumberForInfoDictionaryKey:SUVerifyUpdateBeforeExtractionKey];
+    BOOL hasPublicMLDSAKey = ([self publicMLDSAKey] != nil);
+    
+    if (!hasPublicMLDSAKey) {
+        return verifyUpdateBeforeExtraction.boolValue;
+    }
+
+    // If ML-DSA public key is used, this setting is force enabled
+    
+    if (verifyUpdateBeforeExtraction != nil && !verifyUpdateBeforeExtraction.boolValue) {
+        if (forceEnabled != NULL) {
+            *forceEnabled = YES;
+        }
+    }
+    
+    return YES;
 }
 
 - (BOOL)verifiesUpdateBeforeExtraction
 {
-    return [self publicMLDSAKey] != nil || [self boolForInfoDictionaryKey:SUVerifyUpdateBeforeExtractionKey];
+    return [self verifiesUpdateBeforeExtractionAndIsForceEnabled:NULL];
 }
 
 - (BOOL)allowsKeyRotationBeforeExtraction
