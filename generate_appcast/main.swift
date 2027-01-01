@@ -154,7 +154,7 @@ struct GenerateAppcast: ParsableCommand {
     @Flag(name: .customLong("auto-prune-update-files"), help: ArgumentHelp("Automatically remove old update files in \(oldFilesDirectoryName) that haven't been touched in 2 weeks"))
     var autoPruneUpdates: Bool = false
     
-    @Flag(name: [.customShort("d"), .customLong("dump")], help: ArgumentHelp("Prints a JSON object to standard output describing the appcasts and update files that were added, updated, removed, moved, or pruned."))
+    @Flag(name: [.customShort("d"), .customLong("dump")], help: ArgumentHelp("Prints a JSON object to standard output describing the appcasts and update files that were added, updated, removed, moved, or pruned. See https://sparkle-project.org/files/generate_appcast_dump.json for a sample."))
     var dump: Bool = false
     
     @Option(name: .customShort("o"), help: ArgumentHelp("Path to filename for the generated appcast (allowed when only one will be created).", valueName: "output-path"), transform: { URL(fileURLWithPath: $0) })
