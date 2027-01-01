@@ -75,6 +75,9 @@ NSString *const SUUpdaterAppcastNotificationKey = @"SUUpdaterAppCastNotification
     BOOL _loggedUpdateSecurityPolicyWarning;
     BOOL _loggedFeedBundleIdentifierWarning;
     BOOL _loggedJavaScriptWithoutSignedFeedWarning;
+#if SPARKLE_BUILD_PACKAGE_SUPPORT
+    BOOL _loggedPackageUpdatesWithoutSignedFeedWarning;
+#endif
     BOOL _updatingMainBundle;
 }
 
@@ -338,31 +341,56 @@ NSString *const SUUpdaterAppcastNotificationKey = @"SUUpdaterAppCastNotification
         return NO;
     }
 
+    if (publicKeys.mlDsaPubKeyStatus == SUSigningInputStatusInvalid) {
+        if (error != NULL) {
+            *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUNoPublicDSAFoundError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"The ML-DSA public key is not valid for %@.", hostName] }];
+        }
+        return NO;
+    }
+
+    BOOL verifyBeforeExtractionForceEnabled = NO;
+    [_host verifiesUpdateBeforeExtractionAndIsForceEnabled:&verifyBeforeExtractionForceEnabled];
+    if (verifyBeforeExtractionForceEnabled) {
+        if (error != NULL) {
+            *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUInvalidUpdaterError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"%@ cannot be disabled if %@ is specified for %@. Remove %@ from the Info.plist, because it is always enabled when an ML-DSA public key is used. Visit Sparkle's documentation for more information: https://sparkle-project.org/documentation/customization/", SUVerifyUpdateBeforeExtractionKey, SUPublicMLDSAKeyKey, hostName, SUVerifyUpdateBeforeExtractionKey] }];
+        }
+        return NO;
+    }
+
+    BOOL requireFeedBundleIdentifierForceEnabled = NO;
+    [_host requiresFeedBundleIdentifierAndIsForceEnabled:&requireFeedBundleIdentifierForceEnabled];
+    if (requireFeedBundleIdentifierForceEnabled) {
+        if (error != NULL) {
+            *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUInvalidUpdaterError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"%@ cannot be disabled if %@ is enabled and %@ is specified for %@. Remove %@ from the Info.plist, because it is always enabled for signed feeds when an ML-DSA public key is used. Visit Sparkle's documentation for more information: https://sparkle-project.org/documentation/customization/", SURequireFeedBundleIdentifierKey, SURequireSignedFeedKey, SUPublicMLDSAKeyKey, hostName, SURequireFeedBundleIdentifierKey] }];
+        }
+        return NO;
+    }
+
     if (!hasAnyPublicKey) {
         if ((feedURL != nil && !servingOverHttps) || ![SUCodeSigningVerifier bundleAtURLIsCodeSigned:[[self hostBundle] bundleURL]]) {
             if (error != NULL) {
-                *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUNoPublicDSAFoundError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"For security reasons, updates need to be signed with an EdDSA key for %@. Visit Sparkle's documentation for more information.", hostName] }];
+                *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUNoPublicDSAFoundError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"For security reasons, updates need to be signed with Sparkle signing keys for %@. Visit Sparkle's documentation for more information.", hostName] }];
             }
             return NO;
         } else {
-            BOOL verifyBeforeExtraction = [_host boolForInfoDictionaryKey:SUVerifyUpdateBeforeExtractionKey];
+            BOOL verifyBeforeExtraction = _host.verifiesUpdateBeforeExtraction;
             
             if (verifyBeforeExtraction) {
                 if (error != NULL) {
-                    *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUNoPublicDSAFoundError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"For security reasons, updates need to be signed with an EdDSA key because %@ is specified for %@. Visit Sparkle's documentation for more information.", SUVerifyUpdateBeforeExtractionKey, hostName] }];
+                    *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUNoPublicDSAFoundError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"For security reasons, updates need to be signed with Sparkle signing keys because %@ is specified for %@. Visit Sparkle's documentation for more information.", SUVerifyUpdateBeforeExtractionKey, hostName] }];
                 }
                 return NO;
             } else if (_updatingMainBundle && !_loggedNoSecureKeyWarning) {
-                SULog(SULogLevelError, @"Error: Serving updates without an EdDSA key and only using Apple Code Signing is deprecated and may be unsupported in a future release. Visit Sparkle's documentation for more information: https://sparkle-project.org/documentation/#3-segue-for-security-concerns");
+                SULog(SULogLevelError, @"Error: Serving updates without Sparkle signing keys and only using Apple Code Signing is deprecated and may be unsupported in a future release. Visit Sparkle's documentation for more information: https://sparkle-project.org/documentation#3-segue-for-security-concerns");
                 
                 _loggedNoSecureKeyWarning = YES;
             }
         }
-    } else if (publicKeys.ed25519PubKey == nil) {
-        // No EdDSA key is available, so app must be using DSA
+    } else if (publicKeys.ed25519PubKey == nil && publicKeys.mlDsaPubKey == nil) {
+        // No EdDSA or ML-DSA key is available, so app must be using DSA
         if (_updatingMainBundle) {
             if (error != NULL) {
-                *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUNoPublicDSAFoundError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"For security reasons, updates need to be signed with an EdDSA key for %@. Please migrate to using EdDSA (ed25519). Visit Sparkle's documentation for migration information: https://sparkle-project.org/documentation/#3-segue-for-security-concerns.", hostName] }];
+                *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUNoPublicDSAFoundError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"For security reasons, the signing keys for %@ which are using DSA need to be upgraded. Please visit Sparkle's documentation for migration information: https://sparkle-project.org/documentation#3-segue-for-security-concerns.", hostName] }];
             }
             return NO;
         }
@@ -373,7 +401,7 @@ NSString *const SUUpdaterAppcastNotificationKey = @"SUUpdaterAppCastNotification
     // in validating updates before extracting them.
     BOOL requiresSignedFeed = [_host boolForInfoDictionaryKey:SURequireSignedFeedKey];
     if (requiresSignedFeed) {
-        BOOL verifyBeforeExtraction = [_host boolForInfoDictionaryKey:SUVerifyUpdateBeforeExtractionKey];
+        BOOL verifyBeforeExtraction = _host.verifiesUpdateBeforeExtraction;
         if (!verifyBeforeExtraction) {
             if (error != NULL) {
                 *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUInvalidUpdaterError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"For security reasons, %@ needs to also be enabled if %@ is enabled for %@. Visit Sparkle's documentation for more information: https://sparkle-project.org/documentation/customization/", SUVerifyUpdateBeforeExtractionKey, SURequireSignedFeedKey, hostName] }];
@@ -389,7 +417,7 @@ NSString *const SUUpdaterAppcastNotificationKey = @"SUUpdaterAppCastNotification
         return NO;
     }
     
-    if (!_host.allowsKeyRotationBeforeExtraction && ![_host boolForInfoDictionaryKey:SUVerifyUpdateBeforeExtractionKey]) {
+    if (!_host.allowsKeyRotationBeforeExtraction && !_host.verifiesUpdateBeforeExtraction) {
         if (error != NULL) {
             *error = [NSError errorWithDomain:SUSparkleErrorDomain code:SUInvalidUpdaterError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"%@ needs to be enabled if %@ is disabled for %@. Visit Sparkle's documentation for more information: https://sparkle-project.org/documentation/customization/", SUVerifyUpdateBeforeExtractionKey, SUAllowsKeyRotationBeforeExtractionKey, hostName] }];
         }
@@ -404,7 +432,7 @@ NSString *const SUUpdaterAppcastNotificationKey = @"SUUpdaterAppCastNotification
             _loggedUpdateSecurityPolicyWarning = YES;
         }
 
-        if (!_loggedFeedBundleIdentifierWarning && requiresSignedFeed && ![_host boolForInfoDictionaryKey:SURequireFeedBundleIdentifierKey]) {
+        if (!_loggedFeedBundleIdentifierWarning && requiresSignedFeed && !_host.requiresFeedBundleIdentifier) {
             SULog(SULogLevelError, @"Warning: %@ is enabled but %@ is not enabled for %@. For increased security, please consider enabling %@ and adding a %@ element to your signed feed. Visit Sparkle's documentation for more information: https://sparkle-project.org/documentation#signing-feeds", SURequireSignedFeedKey, SURequireFeedBundleIdentifierKey, hostName, SURequireFeedBundleIdentifierKey, SUAppcastElementBundleIdentifier);
 
             _loggedFeedBundleIdentifierWarning = YES;
@@ -415,6 +443,15 @@ NSString *const SUUpdaterAppcastNotificationKey = @"SUUpdaterAppCastNotification
 
             _loggedJavaScriptWithoutSignedFeedWarning = YES;
         }
+
+#if SPARKLE_BUILD_PACKAGE_SUPPORT
+        // We don't check -[SUHost allowsPackageUpdates] here because we specifically want to see if the Info.plist key is set
+        if (!_loggedPackageUpdatesWithoutSignedFeedWarning && !requiresSignedFeed && [_host boolForInfoDictionaryKey:SUAllowsPackageUpdatesKey]) {
+            SULog(SULogLevelError, @"Warning: %@ is enabled but %@ is not enabled for %@. It is strongly recommended to enable %@ and sign your feed when distributing package based updates. Other products that use the same Sparkle signing keys should also sign their feeds, or set %@ to NO if they do not distribute package based updates. Visit Sparkle's documentation for more information: https://sparkle-project.org/documentation#signing-feeds", SUAllowsPackageUpdatesKey, SURequireSignedFeedKey, hostName, SURequireSignedFeedKey, SUAllowsPackageUpdatesKey);
+
+            _loggedPackageUpdatesWithoutSignedFeedWarning = YES;
+        }
+#endif
     }
     
     return YES;

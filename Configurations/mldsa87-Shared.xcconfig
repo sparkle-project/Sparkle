@@ -1,0 +1,20 @@
+//  Copyright © 2027 Sparkle Project. All rights reserved.
+
+// Deployment
+SKIP_INSTALL = YES
+
+// Packaging
+EXECUTABLE_PREFIX = lib
+PRODUCT_NAME = $(TARGET_NAME)
+
+// Search Paths
+ALWAYS_SEARCH_USER_PATHS = NO
+
+// Use the same warnings mldsa-native uses from its Makefile except for Werror
+WARNING_CFLAGS = -Wall -Wextra -Werror=unused-result -Wpedantic -Wmissing-prototypes -Wshadow -Wpointer-arith -Wredundant-decls -Wconversion -Wsign-conversion -Wno-long-long -Wno-unknown-pragmas -Wno-unused-command-line-argument
+
+// Disable dead stores analyzer warning
+CLANG_ANALYZER_DEADCODE_DEADSTORES = NO
+
+// mldsa87 is used by command line tools too
+ARCHS = $(inherited) $(ARCHS_COMMAND_LINE_TOOLS)

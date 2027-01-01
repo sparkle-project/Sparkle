@@ -11,6 +11,7 @@
 
 #import <Foundation/Foundation.h>
 #import "SUUnarchiverProtocol.h"
+#import "SUBinaryDeltaCommon.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -19,7 +20,7 @@ SPU_OBJC_DIRECT_MEMBERS
 #endif
 @interface SUBinaryDeltaUnarchiver : NSObject <SUUnarchiverProtocol>
 
-- (instancetype)initWithArchivePath:(NSString *)archivePath extractionDirectory:(NSString *)extractionDirectory updateHostBundlePath:(NSString *)updateHostBundlePath;
+- (instancetype)initWithArchivePath:(NSString *)archivePath extractionDirectory:(NSString *)extractionDirectory updateHostBundlePath:(NSString *)updateHostBundlePath minimumMajorVersion:(SUBinaryDeltaMajorVersion)minimumMajorVersion;
 
 + (BOOL)canUnarchivePath:(NSString *)path;
 

@@ -21,9 +21,10 @@ struct Appcast {
     let archives: [UpdateVersion: ArchiveItem]
     let deltaPathsUsed: Set<String>
     let deltaFromVersionsUsed: Set<UpdateVersion>
+    let changes: AppcastChanges
 }
 
-func makeAppcasts(archivesSourceDir: URL, outputPathURL: URL?, cacheDirectory cacheDir: URL, keys: PrivateKeys, versions: Set<String>?, maxVersionsPerBranchInFeed: Int, newChannel: String?, newMinimumUpdateVersion: String?, majorVersion: String?, maximumDeltas: Int, deltaCompressionModeDescription: String, deltaCompressionLevel: UInt8, disableNestedCodeCheck: Bool, downloadURLPrefix: URL?, releaseNotesURLPrefix: URL?, verbose: Bool) throws -> [FeedName: Appcast] {
+func makeAppcasts(archivesSourceDir: URL, outputPathURL: URL?, cacheDirectory cacheDir: URL, keys: PrivateKeys, versions: Set<String>?, maxVersionsPerBranchInFeed: Int, newChannel: String?, newMinimumUpdateVersion: String?, majorVersion: String?, maximumDeltas: Int, deltaCompressionModeDescription: String, deltaCompressionLevel: UInt8, disableNestedCodeCheck: Bool, downloadURLPrefix: URL?, releaseNotesURLPrefix: URL?, inlineSignatures: Bool, verbose: Bool) throws -> [FeedName: Appcast] {
     let standardComparator = SUStandardVersionComparator()
     let descendingVersionComparator: (String, String) -> Bool = {
         return standardComparator.compareVersion($0, toVersion: $1) == .orderedDescending
@@ -66,6 +67,7 @@ func makeAppcasts(archivesSourceDir: URL, outputPathURL: URL?, cacheDirectory ca
     
     var appcastByFeed: [FeedName: Appcast] = [:]
     for (feed, updates) in updatesByAppcast {
+        let changes = AppcastChanges()
         var archivesTable: [UpdateVersion: ArchiveItem] = [:]
         for update in updates {
             archivesTable[update.version] = update
@@ -75,10 +77,12 @@ func makeAppcasts(archivesSourceDir: URL, outputPathURL: URL?, cacheDirectory ca
         
         // Find all the update versions & branches from our existing feed (if available)
         let feedUpdateBranches: [UpdateVersion: UpdateBranch]
+        let feedSignatures: [UpdateVersion: FeedItemSignatures]
         if let reachable = try? feedURL.checkResourceIsReachable(), reachable {
-            feedUpdateBranches = try readAppcast(archives: archivesTable, appcastURL: feedURL)
+            (feedUpdateBranches, feedSignatures) = try readAppcast(archives: archivesTable, appcastURL: feedURL)
         } else {
             feedUpdateBranches = [:]
+            feedSignatures = [:]
         }
         
         // Find which versions are new and old but aren't in the feed and that we should ignore/skip
@@ -190,29 +194,44 @@ func makeAppcasts(archivesSourceDir: URL, outputPathURL: URL?, cacheDirectory ca
                     do {
                         update.dsaSignature = try dsaSignature(path: update.archivePath, privateDSAKey: privateDSAKey)
                     } catch {
-                        print(update, error)
+                        fputs("\(update) \(error)\n", stderr)
                     }
                 } else if update.supportsDSA {
-                    print("Note: did not sign with legacy DSA \(update.archivePath.path) because private DSA key file was not specified")
+                    fputs("Note: did not sign with legacy DSA \(update.archivePath.path) because private DSA key file was not specified\n", stderr)
                 }
 #endif
-                if let publicEdKey = update.publicEdKey {
-                    if let privateEdKey = keys.privateEdKey, let expectedPublicKey = keys.publicEdKey {
-                        if publicEdKey == expectedPublicKey {
-                            do {
-                                update.edSignature = try edSignature(path: update.archivePath, publicEdKey: publicEdKey, privateEdKey: privateEdKey)
-                            } catch {
-                                update.signingError = error
-                                print(update, error)
+                if update.publicEdKey != nil || update.publicMLDSAKey != nil {
+                    if keys.privateEdKey != nil {
+                        do {
+                            // If a new update doesn't use EdDSA, an older one might for migration purposes
+                            // So if we have access to EdDSA keys, use them just in case
+                            let signatures = try updateSignatures(archivePath: update.archivePath, publicEdKey: update.publicEdKey ?? keys.publicEdKey, publicMLDSAKey: update.publicMLDSAKey, feedSignatures: feedSignatures[update.version]?.update, keys: keys, inlineSignatures: inlineSignatures)
+                            update.edSignature = signatures.edSignature
+                            update.mlDsaSignature = signatures.mlDsaSignature
+                            update.sha512Digest = signatures.sha512Digest
+                            
+                            if signatures.edSignature == nil {
+                                fputs("Warning: SUPublicEDKey in the app \(update.archivePath.path) does not match the EdDSA key used for signing. Run generate_keys and update Info.plist to match, or use --account if the app uses keys from another Keychain account.\n", stderr)
                             }
-                        } else {
-                            print("Warning: SUPublicEDKey in the app \(update.archivePath.path) does not match key EdDSA in the Keychain. Run generate_keys and update Info.plist to match")
+                            
+                            if update.publicMLDSAKey != nil && signatures.mlDsaSignature == nil {
+                                if keys.mlDsaKeyPair == nil {
+                                    let errorDescription = "Could not sign \(update.archivePath.path) due to lack of private ML-DSA key"
+                                    update.signingError = makeError(code: .insufficientSigningError, errorDescription)
+                                    fputs("Error: \(errorDescription)\n", stderr)
+                                } else {
+                                    fputs("Warning: \(SUPublicMLDSAKeyKey) in the app \(update.archivePath.path) does not match the ML-DSA key used for signing. Run generate_keys and update Info.plist to match, or use --account if the app uses keys from another Keychain account.\n", stderr)
+                                }
+                            }
+                        } catch {
+                            update.signingError = error
+                            fputs("\(update) \(error)\n", stderr)
                         }
                     } else {
-                        let error = makeError(code: .insufficientSigningError, "Could not sign \(update.archivePath.path) due to lack of private EdDSA key")
+                        let error = makeError(code: .insufficientSigningError, "Could not sign \(update.archivePath.path) due to lack of private signing keys")
                         
                         update.signingError = error
-                        print("Error: could not sign \(update.archivePath.path) due to lack of private EdDSA key")
+                        fputs("Error: could not sign \(update.archivePath.path) due to lack of private signing keys\n", stderr)
                     }
                 }
 
@@ -247,7 +266,7 @@ func makeAppcasts(archivesSourceDir: URL, outputPathURL: URL?, cacheDirectory ca
                 }
                 
                 // Old version will not be able to verify the new version
-                if !item.supportsDSA && item.publicEdKey == nil {
+                if !item.supportsDSA && item.publicEdKey == nil && item.publicMLDSAKey == nil {
                     continue
                 }
                 
@@ -266,8 +285,42 @@ func makeAppcasts(archivesSourceDir: URL, outputPathURL: URL?, cacheDirectory ca
                 
                 numDeltas += 1
                 
+                let feedDeltaSignatures = feedSignatures[latestItem.version]?.deltas[item.version]
+                
                 if !generatingDeltas {
+                    // We don't generate deltas for older updates, and we otherwise leave their existing entries in the feed as is.
+                    // However, their ML-DSA signatures may need to be converted if the developer switched between using
+                    // detached and inline signatures. Only do this for deltas that are still listed in the feed.
+                    if let feedDeltaSignatures, let publicMLDSAKey = item.publicMLDSAKey, FileManager.default.fileExists(atPath: deltaPath.path) {
+                        let olderDelta = DeltaUpdate(fromVersion: item.version, archivePath: deltaPath, sparkleExecutableFileSize: item.sparkleExecutableFileSize, sparkleLocales: item.sparkleLocales)
+                        latestItem.olderDeltas.append(olderDelta)
+                        
+                        group.enter()
+                        DispatchQueue.global().async {
+                            do {
+                                let signatures = try updateSignatures(archivePath: deltaPath, publicEdKey: nil, publicMLDSAKey: publicMLDSAKey, feedSignatures: feedDeltaSignatures, keys: keys, inlineSignatures: inlineSignatures)
+                                olderDelta.mlDsaSignature = signatures.mlDsaSignature
+                                olderDelta.sha512Digest = signatures.sha512Digest
+                            } catch {
+                                fputs("\(olderDelta.archivePath.lastPathComponent) \(error)\n", stderr)
+                            }
+                            group.leave()
+                        }
+                    }
                     continue
+                }
+                
+                // Deltas are verified by the old app, so our signing keys need to match the public keys in the old app,
+                // which may not be the case if keys have been rotated since then.
+                // The old app needs a valid EdDSA (or legacy DSA) signature if it has an EdDSA (or DSA) public key, and also a valid ML-DSA signature if it has an ML-DSA public key.
+                // If we can't provide these, there is no point in generating a new delta that the old app will reject.
+                let requiresDSASignature = (item.publicEdKey != nil || item.supportsDSA)
+                let canSignDelta: Bool
+                do {
+                    let edKeyMatches = (item.publicEdKey != nil && item.publicEdKey == keys.publicEdKey)
+                    let canSignWithLegacyDSA = (item.supportsDSA && keys.privateDSAKey != nil)
+                    let mlDsaKeyMatches = (item.publicMLDSAKey == nil || item.publicMLDSAKey == keys.mlDsaKeyPair?.publicKey)
+                    canSignDelta = (!requiresDSASignature || edKeyMatches || canSignWithLegacyDSA) && mlDsaKeyMatches
                 }
 
                 var delta: DeltaUpdate
@@ -277,6 +330,11 @@ func makeAppcasts(archivesSourceDir: URL, outputPathURL: URL?, cacheDirectory ca
                     continue
                 }
                 if !fm.fileExists(atPath: deltaPath.path) {
+                    guard canSignDelta else {
+                        fputs("Skipping delta \(deltaPath.lastPathComponent) because the keys used for signing do not match the public keys in \(item.archivePath.lastPathComponent)\n", stderr)
+                        continue
+                    }
+                    
                     // Test if old and new app have the same code signing signature. If not, omit a warning.
                     // This is a good time to do this check because our delta handling code sets a marker
                     // to avoid this path each time generate_appcast is called.
@@ -284,12 +342,12 @@ func makeAppcasts(archivesSourceDir: URL, outputPathURL: URL?, cacheDirectory ca
                     let newAppCodeSigned = SUCodeSigningVerifier.bundle(atURLIsCodeSigned: latestItem.appPath)
                     
                     if oldAppCodeSigned != newAppCodeSigned && !newAppCodeSigned {
-                        print("Warning: New app is not code signed but older version (\(item)) is: \(latestItem)")
+                        fputs("Warning: New app is not code signed but older version (\(item)) is: \(latestItem)\n", stderr)
                     } else if oldAppCodeSigned && newAppCodeSigned {
                         do {
                             try SUCodeSigningVerifier.codeSignatureIsValid(atBundleURL: latestItem.appPath, andMatchesSignatureAtBundleURL: item.appPath)
                         } catch {
-                            print("Warning: found mismatch code signing identity between \(item) and \(latestItem)")
+                            fputs("Warning: found mismatch code signing identity between \(item) and \(latestItem)\n", stderr)
                         }
                     }
                         
@@ -314,7 +372,7 @@ func makeAppcasts(archivesSourceDir: URL, outputPathURL: URL?, cacheDirectory ca
                             }
                         } else {
                             deltaVersion = SUBinaryDeltaMajorVersionDefault
-                            print("Warning: Sparkle.framework version for \(item.appPath.lastPathComponent) (\(item.shortVersion) (\(item.version))) was not found. Falling back to generating delta using default delta version..")
+                            fputs("Warning: Sparkle.framework version for \(item.appPath.lastPathComponent) (\(item.shortVersion) (\(item.version))) was not found. Falling back to generating delta using default delta version..\n", stderr)
                         }
                         
                         let requestedDeltaCompressionMode = deltaCompressionModeFromDescription(deltaCompressionModeDescription, nil)
@@ -331,7 +389,7 @@ func makeAppcasts(archivesSourceDir: URL, outputPathURL: URL?, cacheDirectory ca
                                 fallthrough
                             case .ZLIB:
                                 deltaCompressionMode = .bzip2
-                                print("Warning: Delta compression mode '\(deltaCompressionModeDescription)' was requested but using default compression instead because version 2 delta file from version \(item.version) needs to be generated..")
+                                fputs("Warning: Delta compression mode '\(deltaCompressionModeDescription)' was requested but using default compression instead because version 2 delta file from version \(item.version) needs to be generated..\n", stderr)
                             case SPUDeltaCompressionModeDefault:
                                 fallthrough
                             case .none:
@@ -340,7 +398,7 @@ func makeAppcasts(archivesSourceDir: URL, outputPathURL: URL?, cacheDirectory ca
                                 deltaCompressionMode = requestedDeltaCompressionMode
                             @unknown default:
                                 // This shouldn't happen
-                                print("Warning: failed to parse delta compression mode \(deltaCompressionModeDescription). There is a logic bug in generate_appcast.")
+                                fputs("Warning: failed to parse delta compression mode \(deltaCompressionModeDescription). There is a logic bug in generate_appcast.\n", stderr)
                                 deltaCompressionMode = SPUDeltaCompressionModeDefault
                             }
                         } else {
@@ -348,8 +406,9 @@ func makeAppcasts(archivesSourceDir: URL, outputPathURL: URL?, cacheDirectory ca
                         }
                         
                         delta = try DeltaUpdate.create(from: item, to: latestItem, deltaVersion: deltaVersion, deltaCompressionMode: deltaCompressionMode, deltaCompressionLevel: deltaCompressionLevel, archivePath: deltaPath)
+                        changes.recordAddedFile(ChangedFile(url: deltaPath, kind: .delta, version: latestItem.version, fromVersion: item.version, destinationURL: nil))
                     } catch {
-                        print("Could not create delta update", deltaPath.path, error)
+                        fputs("Could not create delta update \(deltaPath.path) \(error)\n", stderr)
                         continue
                     }
                 } else {
@@ -358,7 +417,7 @@ func makeAppcasts(archivesSourceDir: URL, outputPathURL: URL?, cacheDirectory ca
 
                 // Require delta to be a bit smaller
                 if delta.fileSize / 7 > latestItem.fileSize / 8 {
-                    markDeltaAsIgnored(delta: delta, markerPath: ignoreMarkerPath)
+                    markDeltaAsIgnored(delta: delta, version: latestItem.version, markerPath: ignoreMarkerPath, changes: changes)
                     continue
                 }
                 
@@ -373,25 +432,33 @@ func makeAppcasts(archivesSourceDir: URL, outputPathURL: URL?, cacheDirectory ca
                         do {
                             delta.dsaSignature = try dsaSignature(path: deltaPath, privateDSAKey: privateDSAKey)
                         } catch {
-                            print(delta.archivePath.lastPathComponent, error)
+                            fputs("\(delta.archivePath.lastPathComponent) \(error)\n", stderr)
                         }
                     }
 #endif
-                    if let publicEdKey = item.publicEdKey, let privateEdKey = keys.privateEdKey {
-                        do {
-                            delta.edSignature = try edSignature(path: deltaPath, publicEdKey: publicEdKey, privateEdKey: privateEdKey)
-                        } catch {
-                            print(delta.archivePath.lastPathComponent, error)
-                        }
+                    do {
+                        let signatures = try updateSignatures(archivePath: deltaPath, publicEdKey: item.publicEdKey, publicMLDSAKey: item.publicMLDSAKey, feedSignatures: feedDeltaSignatures, keys: keys, inlineSignatures: inlineSignatures)
+                        delta.edSignature = signatures.edSignature
+                        delta.mlDsaSignature = signatures.mlDsaSignature
+                        delta.sha512Digest = signatures.sha512Digest
+                    } catch {
+                        fputs("\(delta.archivePath.lastPathComponent) \(error)\n", stderr)
                     }
                     do {
                         var hasAnyDSASignature = (delta.edSignature != nil)
 #if GENERATE_APPCAST_BUILD_LEGACY_DSA_SUPPORT
                         hasAnyDSASignature = hasAnyDSASignature || (delta.dsaSignature != nil)
 #endif
-                        if !hasAnyDSASignature {
-                            markDeltaAsIgnored(delta: delta, markerPath: ignoreMarkerPath)
-                            print("Delta \(delta.archivePath.path) ignored, because it could not be signed")
+                        let missingMLDSASignature = (item.publicMLDSAKey != nil && delta.mlDsaSignature == nil)
+                        if (requiresDSASignature && !hasAnyDSASignature) || missingMLDSASignature {
+                            // If our keys match the old app, signing failed unexpectedly, so don't try this delta again in later runs.
+                            // Otherwise only leave the delta out of this run, because it may be signed later using the right keys.
+                            if canSignDelta {
+                                markDeltaAsIgnored(delta: delta, version: latestItem.version, markerPath: ignoreMarkerPath, changes: changes)
+                                fputs("Delta \(delta.archivePath.path) ignored, because it could not be signed\n", stderr)
+                            } else {
+                                fputs("Skipping delta \(delta.archivePath.lastPathComponent) because the keys used for signing do not match the public keys in \(item.archivePath.lastPathComponent)\n", stderr)
+                            }
                             
                             itemDeltasLock.lock()
                             latestItem.deltas.removeAll { $0 === delta }
@@ -404,7 +471,7 @@ func makeAppcasts(archivesSourceDir: URL, outputPathURL: URL?, cacheDirectory ca
         }
         
         let inferredAppName = updates[0].appPath.deletingPathExtension().lastPathComponent
-        let appcast = Appcast(inferredAppName: inferredAppName, versionsInFeed: versionsPreservedInFeed, ignoredVersionsToInsert: ignoredVersionsToInsert, archives: archivesTable, deltaPathsUsed: deltaPathsUsed, deltaFromVersionsUsed: deltaFromVersionsUsed)
+        let appcast = Appcast(inferredAppName: inferredAppName, versionsInFeed: versionsPreservedInFeed, ignoredVersionsToInsert: ignoredVersionsToInsert, archives: archivesTable, deltaPathsUsed: deltaPathsUsed, deltaFromVersionsUsed: deltaFromVersionsUsed, changes: changes)
         appcastByFeed[feed] = appcast
     }
     
@@ -420,7 +487,30 @@ func makeAppcasts(archivesSourceDir: URL, outputPathURL: URL?, cacheDirectory ca
     return appcastByFeed
 }
 
-func moveOldUpdatesFromAppcasts(archivesSourceDir: URL, oldFilesDirectory: URL, cacheDirectory: URL, appcasts: [Appcast], autoPruneUpdates: Bool) -> (movedCount: Int, prunedCount: Int) {
+private func moveMLDSASignatureFile(archivePath: URL, oldFilesDirectory: URL, fileManager: FileManager, suFileManager: SUFileManager) -> Bool {
+    let signatureFileURL = mlDsaSignatureFileURL(archivePath: archivePath)
+    guard fileManager.fileExists(atPath: signatureFileURL.path) else {
+        return false
+    }
+    
+    do {
+        try suFileManager.updateModificationAndAccessTimeOfItem(at: signatureFileURL)
+    } catch {
+        fputs("Warning: failed to update modification time for \(signatureFileURL.path): \(error)\n", stderr)
+    }
+    
+    do {
+        let destinationURL = oldFilesDirectory.appendingPathComponent(signatureFileURL.lastPathComponent)
+        let _ = try? fileManager.removeItem(at: destinationURL)
+        try fileManager.moveItem(at: signatureFileURL, to: destinationURL)
+        return true
+    } catch {
+        fputs("Warning: failed to move \(signatureFileURL.lastPathComponent) to \(oldFilesDirectory.lastPathComponent): \(error)\n", stderr)
+        return false
+    }
+}
+
+func moveOldUpdatesFromAppcasts(archivesSourceDir: URL, oldFilesDirectory: URL, cacheDirectory: URL, appcasts: [Appcast], autoPruneUpdates: Bool) -> (movedFiles: [ChangedFile], prunedFiles: [URL]) {
     let fileManager = FileManager.default
     let suFileManager = SUFileManager()
     
@@ -443,12 +533,17 @@ func moveOldUpdatesFromAppcasts(archivesSourceDir: URL, oldFilesDirectory: URL, 
             
             return true
         } catch {
-            print("Warning: failed to create \(oldFilesDirectory.lastPathComponent) in \(archivesSourceDir.lastPathComponent): \(error)")
+            fputs("Warning: failed to create \(oldFilesDirectory.lastPathComponent) in \(archivesSourceDir.lastPathComponent): \(error)\n", stderr)
             return false
         }
     }
     
-    var movedItemsCount = 0
+    var movedFiles: [ChangedFile] = []
+    
+    let recordMovedSignatureFile = { (archivePath: URL, version: String?) in
+        let signatureFileURL = mlDsaSignatureFileURL(archivePath: archivePath)
+        movedFiles.append(ChangedFile(url: signatureFileURL, kind: .mlDsaSignature, version: version, fromVersion: nil, destinationURL: oldFilesDirectory.appendingPathComponent(signatureFileURL.lastPathComponent)))
+    }
     
     // Move aside all old unused update items
     for appcast in appcasts {
@@ -461,25 +556,30 @@ func moveOldUpdatesFromAppcasts(archivesSourceDir: URL, oldFilesDirectory: URL, 
             let archivePath = update.archivePath
             
             guard makeOldFilesDirectory() else {
-                return (movedItemsCount, 0)
+                return (movedFiles, [])
             }
             
             do {
                 try suFileManager.updateModificationAndAccessTimeOfItem(at: archivePath)
             } catch {
-                print("Warning: failed to update modification time for \(archivePath.path): \(error)")
+                fputs("Warning: failed to update modification time for \(archivePath.path): \(error)\n", stderr)
             }
             
             do {
-                try fileManager.moveItem(at: archivePath, to: oldFilesDirectory.appendingPathComponent(archivePath.lastPathComponent))
+                let archiveDestinationURL = oldFilesDirectory.appendingPathComponent(archivePath.lastPathComponent)
+                try fileManager.moveItem(at: archivePath, to: archiveDestinationURL)
                 
-                movedItemsCount += 1
+                movedFiles.append(ChangedFile(url: archivePath, kind: .archive, version: version, fromVersion: nil, destinationURL: archiveDestinationURL))
+                
+                if moveMLDSASignatureFile(archivePath: archivePath, oldFilesDirectory: oldFilesDirectory, fileManager: fileManager, suFileManager: suFileManager) {
+                    recordMovedSignatureFile(archivePath, version)
+                }
                 
                 // Remove cache for the update
                 let appCachePath = update.appPath.deletingLastPathComponent()
                 let _ = try? fileManager.removeItem(at: appCachePath)
             } catch {
-                print("Warning: failed to move \(archivePath.lastPathComponent) to \(oldFilesDirectory.lastPathComponent): \(error)")
+                fputs("Warning: failed to move \(archivePath.lastPathComponent) to \(oldFilesDirectory.lastPathComponent): \(error)\n", stderr)
             }
             
             let htmlReleaseNotesFile = archivePath.deletingPathExtension().appendingPathExtension("html")
@@ -504,15 +604,16 @@ func moveOldUpdatesFromAppcasts(archivesSourceDir: URL, oldFilesDirectory: URL, 
                 do {
                     try suFileManager.updateModificationAndAccessTimeOfItem(at: releaseNotesFile)
                 } catch {
-                    print("Warning: failed to update modification time for \(releaseNotesFile.path): \(error)")
+                    fputs("Warning: failed to update modification time for \(releaseNotesFile.path): \(error)\n", stderr)
                 }
                 
                 do {
-                    try fileManager.moveItem(at: releaseNotesFile, to: oldFilesDirectory.appendingPathComponent(releaseNotesFile.lastPathComponent))
+                    let releaseNotesDestinationURL = oldFilesDirectory.appendingPathComponent(releaseNotesFile.lastPathComponent)
+                    try fileManager.moveItem(at: releaseNotesFile, to: releaseNotesDestinationURL)
                     
-                    movedItemsCount += 1
+                    movedFiles.append(ChangedFile(url: releaseNotesFile, kind: .releaseNotes, version: version, fromVersion: nil, destinationURL: releaseNotesDestinationURL))
                 } catch {
-                    print("Warning: failed to move \(releaseNotesFile.lastPathComponent) to \(oldFilesDirectory.lastPathComponent): \(error)")
+                    fputs("Warning: failed to move \(releaseNotesFile.lastPathComponent) to \(oldFilesDirectory.lastPathComponent): \(error)\n", stderr)
                 }
             }
         }
@@ -544,28 +645,33 @@ func moveOldUpdatesFromAppcasts(archivesSourceDir: URL, oldFilesDirectory: URL, 
             }
             
             guard makeOldFilesDirectory() else {
-                return (movedItemsCount, 0)
+                return (movedFiles, [])
             }
-            
-            movedItemsCount += 1
             
             do {
                 try suFileManager.updateModificationAndAccessTimeOfItem(at: deltaURL)
             } catch {
-                print("Warning: Failed to update modification time for \(deltaURL.lastPathComponent): \(error)")
+                fputs("Warning: Failed to update modification time for \(deltaURL.lastPathComponent): \(error)\n", stderr)
             }
             
             do {
-                try fileManager.moveItem(at: deltaURL, to: oldFilesDirectory.appendingPathComponent(filename))
+                let deltaDestinationURL = oldFilesDirectory.appendingPathComponent(filename)
+                try fileManager.moveItem(at: deltaURL, to: deltaDestinationURL)
+                
+                movedFiles.append(ChangedFile(url: deltaURL, kind: .delta, version: nil, fromVersion: nil, destinationURL: deltaDestinationURL))
+                
+                if moveMLDSASignatureFile(archivePath: deltaURL, oldFilesDirectory: oldFilesDirectory, fileManager: fileManager, suFileManager: suFileManager) {
+                    recordMovedSignatureFile(deltaURL, nil)
+                }
             } catch {
-                print("Warning: failed to move \(deltaURL.lastPathComponent) to \(oldFilesDirectory.lastPathComponent): \(error)")
+                fputs("Warning: failed to move \(deltaURL.lastPathComponent) to \(oldFilesDirectory.lastPathComponent): \(error)\n", stderr)
             }
         }
     } catch {
-        print("Warning: failed to list contents of \(archivesSourceDir.lastPathComponent) during pruning: \(error)")
+        fputs("Warning: failed to list contents of \(archivesSourceDir.lastPathComponent) during pruning: \(error)\n", stderr)
     }
     
-    var pruneCount = 0
+    var prunedFiles: [URL] = []
     if autoPruneUpdates {
         // Garbage collect the old updates directory
         do {
@@ -587,9 +693,9 @@ func moveOldUpdatesFromAppcasts(archivesSourceDir: URL, oldFilesDirectory: URL, 
                     if currentDate.timeIntervalSince(lastModificationDate) >= prunedFileDeletionInterval {
                         do {
                             try fileManager.removeItem(at: fileURL)
-                            pruneCount += 1
+                            prunedFiles.append(fileURL)
                         } catch {
-                            print("Warning: failed to delete old update file \(oldFilesDirectory.lastPathComponent)/\(fileURL.lastPathComponent): \(error)")
+                            fputs("Warning: failed to delete old update file \(oldFilesDirectory.lastPathComponent)/\(fileURL.lastPathComponent): \(error)\n", stderr)
                         }
                     }
                 }
@@ -599,10 +705,16 @@ func moveOldUpdatesFromAppcasts(archivesSourceDir: URL, oldFilesDirectory: URL, 
         }
     }
     
-    return (movedItemsCount, pruneCount)
+    return (movedFiles, prunedFiles)
 }
 
-func markDeltaAsIgnored(delta: DeltaUpdate, markerPath: URL) {
-    _ = try? FileManager.default.removeItem(at: delta.archivePath)
+func markDeltaAsIgnored(delta: DeltaUpdate, version: String, markerPath: URL, changes: AppcastChanges) {
+    if (try? FileManager.default.removeItem(at: delta.archivePath)) != nil {
+        changes.recordRemovedFile(ChangedFile(url: delta.archivePath, kind: .delta, version: version, fromVersion: delta.fromVersion, destinationURL: nil))
+    }
+    let signatureFileURL = mlDsaSignatureFileURL(archivePath: delta.archivePath)
+    if (try? FileManager.default.removeItem(at: signatureFileURL)) != nil {
+        changes.recordRemovedFile(ChangedFile(url: signatureFileURL, kind: .mlDsaSignature, version: version, fromVersion: delta.fromVersion, destinationURL: nil))
+    }
     _ = try? Data.init().write(to: markerPath); // 0-sized file
 }

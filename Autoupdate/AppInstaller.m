@@ -30,6 +30,7 @@
 #import "SPUVerifierInformation.h"
 #import "SUConstants.h"
 #import "SUCodeSigningVerifier.h"
+#import "SUSignatures.h"
 #import <os/lock.h>
 
 
@@ -266,7 +267,9 @@ static const NSTimeInterval SUTerminationRequestTargetWaitDelay = 2.0;
         extractionMountDirectory = nil;
     }
 
-    id<SUUnarchiverProtocol> unarchiver = [SUUnarchiver unarchiverForPath:archivePath extractionDirectory:_extractionDirectory extractionMountDirectory:extractionMountDirectory updatingHostBundlePath:_host.bundlePath decryptionPassword:_decryptionPassword expectingInstallationType:_installationType];
+    SUBinaryDeltaMajorVersion minimumDeltaMajorVersion = (_host.publicKeys.mlDsaPubKeyStatus != SUSigningInputStatusAbsent) ? SUBinaryDeltaMajorVersion3 : SUBinaryDeltaMajorVersionFirstSupported;
+
+    id<SUUnarchiverProtocol> unarchiver = [SUUnarchiver unarchiverForPath:archivePath extractionDirectory:_extractionDirectory extractionMountDirectory:extractionMountDirectory updatingHostBundlePath:_host.bundlePath minimumDeltaMajorVersion:minimumDeltaMajorVersion decryptionPassword:_decryptionPassword expectingInstallationType:_installationType];
     
     NSError *prevalidationError = nil;
     BOOL success = NO;
@@ -286,19 +289,19 @@ static const NSTimeInterval SUTerminationRequestTargetWaitDelay = 2.0;
         _updateValidator = [[SUUpdateValidator alloc] initWithDownloadPath:archivePath signatures:_signatures host:_host verifierInformation:_verifierInformation];
         
         // More uncommon archives types (.aar, .yaa) need SUVerifyUpdateBeforeExtraction
-        BOOL verifyBeforeExtraction = [_host boolForInfoDictionaryKey:SUVerifyUpdateBeforeExtractionKey];
+        BOOL verifyBeforeExtraction = _host.verifiesUpdateBeforeExtraction;
         if (!verifyBeforeExtraction && unarchiver.needsVerifyBeforeExtractionKey) {
             prevalidationError = [NSError errorWithDomain:SUSparkleErrorDomain code:SUValidationError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"Extracting %@ archives require setting %@ to YES in the old app. Please visit https://sparkle-project.org/documentation/customization/ for more information.", archivePath.pathExtension, SUVerifyUpdateBeforeExtractionKey] }];
             
             success = NO;
         } else {
             // Delta, package updates, and apps with SUVerifyUpdateBeforeExtraction will require validation before extraction
-            // Otherwise normal application updates are a bit more lenient allowing developers to change one of apple dev ID or EdDSA keys after extraction
+            // Otherwise normal application updates are a bit more lenient allowing developers to change one of apple dev ID or Sparkle signing keys after extraction
             BOOL archiveTypeMustValidateBeforeExtraction = [[unarchiver class] mustValidateBeforeExtraction];
             BOOL needsPrevalidation = verifyBeforeExtraction || archiveTypeMustValidateBeforeExtraction || ![_installationType isEqualToString:SPUInstallationTypeApplication];
 
             if (needsPrevalidation) {
-                // EdDSA signing is required, so host must have public keys
+                // Sparkle signing is required, so host must have public keys
                 if (![_updateValidator validateHostHasPublicKeys:&prevalidationError]) {
                     success = NO;
                 } else {
@@ -519,7 +522,7 @@ static const NSTimeInterval SUTerminationRequestTargetWaitDelay = 2.0;
             SUHost *host = [[SUHost alloc] initWithBundle:hostBundle];
             
             if (![installationType isEqualToString:SPUInstallationTypeApplication] && !host.allowsPackageUpdates) {
-                [self cleanupAndExitWithStatus:EXIT_FAILURE error:[NSError errorWithDomain:SUSparkleErrorDomain code:SPUInstallerError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"Error: Refusing to install %@ update because %@ is disabled for %@", installationType, SUAllowsPackageUpdatesKey, host.name] }]];
+                [self cleanupAndExitWithStatus:EXIT_FAILURE error:[NSError errorWithDomain:SUSparkleErrorDomain code:SPUInstallerError userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"Error: Refusing to install %@ update because %@ does not allow package based updates. Set %@ to YES in the app's Info.plist to allow them. It defaults to NO when %@ is present.", installationType, host.name, SUAllowsPackageUpdatesKey, SUPublicMLDSAKeyKey] }]];
                 return;
             }
             

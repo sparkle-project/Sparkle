@@ -15,16 +15,18 @@
 
 @synthesize updateItem = _updateItem;
 @synthesize secondaryUpdateItem = _secondaryUpdateItem;
+@synthesize signatures = _signatures;
 
 @synthesize downloadBookmarkData = _downloadBookmarkData;
 @synthesize downloadToken = _downloadToken;
 
-- (instancetype)initWithAppcastItem:(SUAppcastItem *)updateItem secondaryAppcastItem:(SUAppcastItem * _Nullable)secondaryUpdateItem downloadBookmarkData:(NSData *)downloadBookmarkData downloadToken:(NSString *)downloadToken
+- (instancetype)initWithAppcastItem:(SUAppcastItem *)updateItem secondaryAppcastItem:(SUAppcastItem * _Nullable)secondaryUpdateItem signatures:(SUSignatures * _Nullable)signatures downloadBookmarkData:(NSData *)downloadBookmarkData downloadToken:(NSString *)downloadToken
 {
     self = [super init];
     if (self != nil) {
         _updateItem = updateItem;
         _secondaryUpdateItem = secondaryUpdateItem;
+        _signatures = signatures;
         _downloadBookmarkData = downloadBookmarkData;
         _downloadToken = [downloadToken copy];
     }

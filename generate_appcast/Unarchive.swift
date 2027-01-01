@@ -15,7 +15,7 @@ func unarchive(itemPath: URL, archiveDestDir: URL, callback: @escaping (Error?) 
     // The disk image unarchiver will create and remove this directory automatically
     let extractionMountDirectory: String? = SUUnarchiver.canUseExtractionMountDirectory(itemPath.path) ? URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true).appendingPathComponent(ProcessInfo.processInfo.globallyUniqueString).path : nil
 
-    if let unarchiver = SUUnarchiver.unarchiver(forPath: itemPath.path, extractionDirectory: tempExtractionDir.path, extractionMountDirectory: extractionMountDirectory, updatingHostBundlePath: nil, decryptionPassword: nil, expectingInstallationType: SPUInstallationTypeApplication) {
+    if let unarchiver = SUUnarchiver.unarchiver(forPath: itemPath.path, extractionDirectory: tempExtractionDir.path, extractionMountDirectory: extractionMountDirectory, updatingHostBundlePath: nil, minimumDeltaMajorVersion: SUBinaryDeltaMajorVersionFirstSupported, decryptionPassword: nil, expectingInstallationType: SPUInstallationTypeApplication) {
         unarchiver.unarchive(completionBlock: { (error: Error?) in
             if error != nil {
                 callback(error)
@@ -36,7 +36,7 @@ func unarchive(itemPath: URL, archiveDestDir: URL, callback: @escaping (Error?) 
 
 func unarchiveUpdates(archivesSourceDir: URL, archivesDestDir: URL, disableNestedCodeCheck: Bool, verbose: Bool) throws -> [ArchiveItem] {
     if verbose {
-        print("Unarchiving to temp directory", archivesDestDir.path)
+        fputs("Unarchiving to temp directory \(archivesDestDir.path)\n", stderr)
     }
 
     let group = DispatchGroup()
@@ -92,7 +92,7 @@ func unarchiveUpdates(archivesSourceDir: URL, archivesDestDir: URL, disableNeste
             do {
                 let item = try ArchiveItem(fromArchive: itemPath, unarchivedDir: archiveDestDir, validateBundle: validateBundle, disableNestedCodeCheck: disableNestedCodeCheck)
                 if verbose {
-                    print("Found archive", item)
+                    fputs("Found archive \(item)\n", stderr)
                 }
                 unarchivedLock.lock()
                 // Make sure different archives don't contain the same update too
@@ -103,7 +103,7 @@ func unarchiveUpdates(archivesSourceDir: URL, archivesDestDir: URL, disableNeste
                 }
                 unarchivedLock.unlock()
             } catch {
-                print("Skipped", itemPath.lastPathComponent, error)
+                fputs("Skipped \(itemPath.lastPathComponent) \(error)\n", stderr)
             }
         }
 
@@ -113,7 +113,7 @@ func unarchiveUpdates(archivesSourceDir: URL, archivesDestDir: URL, disableNeste
             group.enter()
             unarchive(itemPath: itemPath, archiveDestDir: archiveDestDir) { (error: Error?) in
                 if let error = error {
-                    print("Could not unarchive", itemPath.path, error)
+                    fputs("Could not unarchive \(itemPath.path) \(error)\n", stderr)
                 } else {
                     addItem(true)
                 }

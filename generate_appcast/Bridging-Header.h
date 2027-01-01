@@ -14,3 +14,4 @@
 #import "SPUInstallationType.h"
 #import "SUFileManager.h"
 #import "ed25519.h"
+#import "mldsa_native.h"

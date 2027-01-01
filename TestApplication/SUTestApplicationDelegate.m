@@ -11,12 +11,53 @@
 #import "SUTestWebServer.h"
 #import "TestAppHelperProtocol.h"
 #import "ed25519.h"
+#import "mldsa_native.h"
 #import <Sparkle/Sparkle.h>
 #import "SUPopUpTitlebarUserDriver.h"
 #import "SUBinaryDeltaCreate.h"
+#import <CommonCrypto/CommonDigest.h>
 
 @interface SUTestApplicationDelegate () <NSMenuItemValidation, SPUUpdaterDelegate>
 @end
+
+static NSString *createMLDSASignatureString(const void *bytes, size_t length)
+{
+    // Don't ever do this at home, kids (seriously)
+    // (that is, including the private key inside of your application)
+    static const uint8_t self_sign_demo_only_insecure_mldsa_seed[MLDSA_SEEDBYTES] = {206, 158, 249, 88, 235, 136, 246, 126, 24, 56, 183, 90, 240, 76, 23, 89, 85, 190, 139, 16, 87, 237, 57, 32, 63, 71, 193, 224, 96, 7, 157, 9};
+    
+    uint8_t publicKey[MLDSA87_PUBLICKEYBYTES] = {0};
+    uint8_t secretKey[MLDSA87_SECRETKEYBYTES] = {0};
+    if (mldsa_sparkle_keypair_internal(publicKey, secretKey, self_sign_demo_only_insecure_mldsa_seed) != 0) {
+        NSLog(@"Failed to derive ML-DSA key pair");
+        abort();
+    }
+    
+    uint8_t signature[MLDSA87_BYTES] = {0};
+    if (mldsa_sparkle_signature(signature, (const uint8_t *)bytes, length, NULL, 0, secretKey) != 0) {
+        NSLog(@"Failed to create ML-DSA signature");
+        abort();
+    }
+    
+    return [[NSData dataWithBytes:signature length:sizeof(signature)] base64EncodedStringWithOptions:(NSDataBase64EncodingOptions)0];
+}
+
+static NSString *createSHA512DigestString(NSData *archive)
+{
+    unsigned char digest[CC_SHA512_DIGEST_LENGTH] = {0};
+    CC_SHA512(archive.bytes, (CC_LONG)archive.length, digest);
+    return [[NSData dataWithBytes:digest length:sizeof(digest)] base64EncodedStringWithOptions:(NSDataBase64EncodingOptions)0];
+}
+
+static void writeDetachedMLDSASignature(NSString *signatureString, NSURL *archiveURL)
+{
+    NSURL *detachedSignatureURL = [archiveURL URLByAppendingPathExtension:@"mlDsaSignature"];
+    NSError *writeSignatureError = nil;
+    if (![signatureString writeToURL:detachedSignatureURL atomically:NO encoding:NSUTF8StringEncoding error:&writeSignatureError]) {
+        NSLog(@"Failed to write detached ML-DSA signature with error %@", writeSignatureError);
+        abort();
+    }
+}
 
 @implementation SUTestApplicationDelegate
 {
@@ -188,6 +229,13 @@
             static const unsigned char public_key[32] = {121, 17, 79, 45, 155, 141, 51, 169, 188, 110, 91, 102, 182, 147, 215, 225, 252, 202, 110, 231, 200, 215, 62, 171, 40, 145, 237, 128, 130, 44, 150, 89};
             unsigned char signature[64] = {0};
             
+            // The 2.0 item isn't used in these modes, but it still needs a valid digest for the appcast to parse
+            if ([testMode isEqualToString:@"DELTA_AND_MARKDOWN"] || [testMode isEqualToString:@"SUPERSEDE"]) {
+                NSString *emptyDigestString = [[NSMutableData dataWithLength:CC_SHA512_DIGEST_LENGTH] base64EncodedStringWithOptions:(NSDataBase64EncodingOptions)0];
+                NSUInteger numberOfEmptyDigestReplacements = [appcastContents replaceOccurrencesOfString:@"$INSERT_SHA512_DIGEST" withString:emptyDigestString options:NSLiteralSearch range:NSMakeRange(0, appcastContents.length)];
+                assert(numberOfEmptyDigestReplacements == 1);
+            }
+            
             if ([testMode isEqualToString:@"DELTA_AND_MARKDOWN"]) {
                 NSError *deltaCreationError = nil;
                 NSURL *patchURL = [serverDirectoryURL URLByAppendingPathComponent:@"patch.delta"];
@@ -219,6 +267,13 @@
                 NSUInteger numberOfSignatureReplacements = [appcastContents replaceOccurrencesOfString:@"$INSERT_DELTA_EDDSA_SIGNATURE" withString:signatureString options:NSLiteralSearch range:NSMakeRange(0, appcastContents.length)];
                 assert(numberOfSignatureReplacements == 1);
                 
+                NSString *mlDsaSignatureString = createMLDSASignatureString(archive.bytes, archive.length);
+                writeDetachedMLDSASignature(mlDsaSignatureString, patchURL);
+                
+                NSString *digestString = createSHA512DigestString(archive);
+                NSUInteger numberOfDigestReplacements = [appcastContents replaceOccurrencesOfString:@"$INSERT_DELTA_SHA512_DIGEST" withString:digestString options:NSLiteralSearch range:NSMakeRange(0, appcastContents.length)];
+                assert(numberOfDigestReplacements == 1);
+                
                 NSUInteger numberOfFromVersionReplacements = [appcastContents replaceOccurrencesOfString:@"$INSERT_DELTA_FROM_VERSION" withString:mainBundleVersion options:NSLiteralSearch range:NSMakeRange(0, appcastContents.length)];
                 assert(numberOfFromVersionReplacements == 1);
                 
@@ -231,6 +286,10 @@
                 
                 NSUInteger numberOfFeedSignatureReplacements = [appcastContents replaceOccurrencesOfString:@"$INSERT_EDDSA_FEED_SIGNATURE" withString:feedSignatureString options:NSLiteralSearch range:NSMakeRange(0, appcastContents.length)];
                 assert(numberOfFeedSignatureReplacements == 1);
+                
+                NSString *feedMLDSASignatureString = createMLDSASignatureString(appcastContents.UTF8String, feedSignaturesPrefixRange.location);
+                NSUInteger numberOfFeedMLDSASignatureReplacements = [appcastContents replaceOccurrencesOfString:@"$INSERT_MLDSA_FEED_SIGNATURE" withString:feedMLDSASignatureString options:NSLiteralSearch range:NSMakeRange(0, appcastContents.length)];
+                assert(numberOfFeedMLDSASignatureReplacements == 1);
                 
                 NSUInteger numberOfFeedLengthReplacements = [appcastContents replaceOccurrencesOfString:@"$INSERT_FEED_LENGTH" withString:@(feedSignaturesPrefixRange.location).stringValue options:NSLiteralSearch range:NSMakeRange(0, appcastContents.length)];
                 assert(numberOfFeedLengthReplacements == 1);
@@ -277,6 +336,10 @@
 
                 NSUInteger numberOfSupercede1SignatureReplacements = [appcastContents replaceOccurrencesOfString:@"$INSERT_SUPERCEDE1_EDDSA_SIGNATURE" withString:signatureString options:NSLiteralSearch range:NSMakeRange(0, appcastContents.length)];
                 assert(numberOfSupercede1SignatureReplacements == 1);
+
+                NSString *mlDsaSignatureString = createMLDSASignatureString(archive.bytes, archive.length);
+                NSUInteger numberOfSupercede1MLDSASignatureReplacements = [appcastContents replaceOccurrencesOfString:@"$INSERT_SUPERCEDE1_MLDSA_SIGNATURE" withString:mlDsaSignatureString options:NSLiteralSearch range:NSMakeRange(0, appcastContents.length)];
+                assert(numberOfSupercede1MLDSASignatureReplacements == 1);
 
                 // Build a second copy of the bundle for the superseding ("3.1") update
                 NSURL *supersedingDestinationBundleURL = [serverDirectoryURL URLByAppendingPathComponent:@"Superseding.app"];
@@ -330,6 +393,10 @@
                         NSUInteger numberOfSupercede2SignatureReplacements = [appcastContents replaceOccurrencesOfString:@"$INSERT_SUPERCEDE2_EDDSA_SIGNATURE" withString:supersedingSignatureString options:NSLiteralSearch range:NSMakeRange(0, appcastContents.length)];
                         assert(numberOfSupercede2SignatureReplacements == 1);
 
+                        NSString *supersedingMLDSASignatureString = createMLDSASignatureString(supersedingArchive.bytes, supersedingArchive.length);
+                        NSUInteger numberOfSupercede2MLDSASignatureReplacements = [appcastContents replaceOccurrencesOfString:@"$INSERT_SUPERCEDE2_MLDSA_SIGNATURE" withString:supersedingMLDSASignatureString options:NSLiteralSearch range:NSMakeRange(0, appcastContents.length)];
+                        assert(numberOfSupercede2MLDSASignatureReplacements == 1);
+
                         NSRange feedSignaturesPrefixRange = [appcastContents rangeOfString:@"<!-- sparkle-signatures:\n" options:(NSStringCompareOptions)(NSLiteralSearch | NSBackwardsSearch)];
                         assert(feedSignaturesPrefixRange.location != NSNotFound);
 
@@ -340,6 +407,10 @@
 
                         NSUInteger numberOfFeedSignatureReplacements = [appcastContents replaceOccurrencesOfString:@"$INSERT_EDDSA_FEED_SIGNATURE" withString:feedSignatureString options:NSLiteralSearch range:NSMakeRange(0, appcastContents.length)];
                         assert(numberOfFeedSignatureReplacements == 1);
+
+                        NSString *feedMLDSASignatureString = createMLDSASignatureString(appcastContents.UTF8String, feedSignaturesPrefixRange.location);
+                        NSUInteger numberOfFeedMLDSASignatureReplacements = [appcastContents replaceOccurrencesOfString:@"$INSERT_MLDSA_FEED_SIGNATURE" withString:feedMLDSASignatureString options:NSLiteralSearch range:NSMakeRange(0, appcastContents.length)];
+                        assert(numberOfFeedMLDSASignatureReplacements == 1);
 
                         NSUInteger numberOfFeedLengthReplacements = [appcastContents replaceOccurrencesOfString:@"$INSERT_FEED_LENGTH" withString:@(feedSignaturesPrefixRange.location).stringValue options:NSLiteralSearch range:NSMakeRange(0, appcastContents.length)];
                         assert(numberOfFeedLengthReplacements == 1);
@@ -391,6 +462,16 @@
                 NSUInteger numberOfSignatureReplacements = [appcastContents replaceOccurrencesOfString:@"$INSERT_EDDSA_SIGNATURE" withString:signatureString options:NSLiteralSearch range:NSMakeRange(0, appcastContents.length)];
                 assert(numberOfSignatureReplacements == 2);
                 
+                NSString *mlDsaSignatureString = createMLDSASignatureString(archive.bytes, archive.length);
+                NSUInteger numberOfMLDSASignatureReplacements = [appcastContents replaceOccurrencesOfString:@"$INSERT_MLDSA_SIGNATURE" withString:mlDsaSignatureString options:NSLiteralSearch range:NSMakeRange(0, appcastContents.length)];
+                assert(numberOfMLDSASignatureReplacements == 1);
+                
+                writeDetachedMLDSASignature(mlDsaSignatureString, archiveURL);
+                
+                NSString *digestString = createSHA512DigestString(archive);
+                NSUInteger numberOfDigestReplacements = [appcastContents replaceOccurrencesOfString:@"$INSERT_SHA512_DIGEST" withString:digestString options:NSLiteralSearch range:NSMakeRange(0, appcastContents.length)];
+                assert(numberOfDigestReplacements == 1);
+                
                 NSRange feedSignaturesPrefixRange = [appcastContents rangeOfString:@"<!-- sparkle-signatures:\n" options:(NSStringCompareOptions)(NSLiteralSearch | NSBackwardsSearch)];
                 assert(feedSignaturesPrefixRange.location != NSNotFound);
                 
@@ -400,6 +481,10 @@
                 
                 NSUInteger numberOfFeedSignatureReplacements = [appcastContents replaceOccurrencesOfString:@"$INSERT_EDDSA_FEED_SIGNATURE" withString:feedSignatureString options:NSLiteralSearch range:NSMakeRange(0, appcastContents.length)];
                 assert(numberOfFeedSignatureReplacements == 1);
+                
+                NSString *feedMLDSASignatureString = createMLDSASignatureString(appcastContents.UTF8String, feedSignaturesPrefixRange.location);
+                NSUInteger numberOfFeedMLDSASignatureReplacements = [appcastContents replaceOccurrencesOfString:@"$INSERT_MLDSA_FEED_SIGNATURE" withString:feedMLDSASignatureString options:NSLiteralSearch range:NSMakeRange(0, appcastContents.length)];
+                assert(numberOfFeedMLDSASignatureReplacements == 1);
                 
                 NSUInteger numberOfFeedLengthReplacements = [appcastContents replaceOccurrencesOfString:@"$INSERT_FEED_LENGTH" withString:@(feedSignaturesPrefixRange.location).stringValue options:NSLiteralSearch range:NSMakeRange(0, appcastContents.length)];
                 assert(numberOfFeedLengthReplacements == 1);
