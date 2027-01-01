@@ -169,7 +169,7 @@ struct SignUpdate: ParsableCommand {
             
             For signing update archives, sign_update will output signature and length attributes to use for your update's appcast item enclosure. If your signing keys include an ML-DSA key, the ML-DSA signature is written to a detached <file-path>.\(detachedMLDSASignatureExtension) file beside the archive, and its relative URL and the SHA-512 digest of the archive are output alongside the EdDSA signature. The digest is required to be included whenever the signature is detached. Use -i to output the ML-DSA signature inline instead.
 
-            For signing release note files, sign_update will output an EdDSA signature, a SHA-512 digest, and length attributes to use for your update's appcast releaseNotesLink. A SHA-512 digest is only output if your signing keys include an ML-DSA key. Additionally, the release notes file may be modified to include a warning about making future modifications to the file (unless --disable-signing-warning is specified).
+            For signing release note files, sign_update will output EdDSA signature and length attributes, and a SHA-512 digest if your signing keys include an ML-DSA key, to use for your update's appcast releaseNotesLink. Additionally, the release notes file may be modified to include a warning about making future modifications to the file (unless --disable-signing-warning is specified).
             
             For signing appcast feeds, sign_update will embed the signature inside the XML file and include a warning about making future modifications to the file (unless --disable-signing-warning is specified).
             
