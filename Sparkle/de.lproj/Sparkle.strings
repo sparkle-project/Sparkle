@@ -37,6 +37,9 @@
 /* No comment provided by engineer. */
 "%1$@ %2$@ is available but your macOS version is too old to install it. At least macOS %3$@ is required." = "%1$@ %2$@ ist verfügbar, aber deine Version von macOS ist zu alt, um das Update zu installieren. Es wird mindestens macOS %3$@ benötigt.";
 
+/* Mac is too old and update requires Apple silicon Mac */
+"%1$@ %2$@ is available but this update requires a new Apple silicon Mac." = "%1$@ %2$@ ist verfügbar, aber für dieses Update wird ein neuerer Mac mit Apple Chip benötigt.";
+
 /* No comment provided by engineer. */
 "%1$@ can’t be updated if it’s running from the location it was downloaded to." = "„%1$@“ kann nicht aktualisiert werden, wenn das Programm von dem Ort ausgeführt wird, an den es heruntergeladen wurde.";
 
@@ -57,6 +60,9 @@
 
 /* No comment provided by engineer. */
 "An error occurred while downloading the update. Please try again later." = "Beim Laden des Updates ist ein Fehler aufgetreten. Bitte versuche es später erneut.";
+
+/* No comment provided by engineer. */
+"An error occurred while downloading the release notes." = "Beim Laden der Versionshinweise ist ein Fehler aufgetreten.";
 
 /* No comment provided by engineer. */
 "An error occurred while extracting the archive. Please try again later." = "Beim Entpacken des Archivs ist ein Fehler aufgetreten. Bitte versuche es später erneut.";
@@ -158,7 +164,16 @@
 "The installation failed due to not having permission to write the new update." = "Die Installation ist fehlgeschlagen aufgrund fehlender Berechtigung zum Schreiben des neuen Updates.";
 
 /* No comment provided by engineer. */
+"The updater failed to start. Please verify you have the latest version of %@ and contact the app developer if the issue still persists. Check the Console logs for more information." = "Das Aktualisierungsprogramm konnte nicht gestartet werden. Bitte überprüfe, ob du die neueste Version von %@ verwendest, und kontaktiere den App-Entwickler, falls das Problem weiterhin besteht. Weitere Informationen findest du in den Protokollen der App „Konsole“.";
+
+/* No comment provided by engineer. */
 "The update is improperly signed and could not be validated. Please try again later or contact the app developer." = "Das Update ist nicht ordnungsgemäß signiert und konnte nicht überprüft werden. Bitte versuche es später erneut oder kontaktiere den App-Entwickler.";
+
+/* No comment provided by engineer. */
+"The update feed is improperly signed and could not be validated. Please try again later or contact the app developer." = "Die Updateinformationen sind nicht ordnungsgemäß signiert und konnten nicht überprüft werden. Bitte versuche es später erneut oder kontaktiere den App-Entwickler.";
+
+/* No comment provided by engineer. */
+"The release notes is improperly signed and could not be validated. Please contact the app developer for more information." = "Die Versionshinweise sind nicht ordnungsgemäß signiert und konnten nicht überprüft werden. Bitte kontaktiere den App-Entwickler, um weitere Informationen zu erhalten.";
 
 /* No comment provided by engineer. */
 "Unable to Check For Updates" = "Suche nach Updates ist fehlgeschlagen";
@@ -192,6 +207,9 @@
 
 /* No comment provided by engineer. */
 "Your macOS version is too old" = "Deine Version von macOS ist zu alt";
+
+/* Mac is too old and update requires newer hardware */
+"Your Mac is too old" = "Dein Mac ist zu alt";
 
 /* Software Update title/label */
 "Software Update" = "Softwareupdate";
