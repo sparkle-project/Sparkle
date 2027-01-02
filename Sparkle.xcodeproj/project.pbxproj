@@ -52,6 +52,9 @@
 		14958C6E19AEBC950061B14F /* signed-test-file.txt in Resources */ = {isa = PBXBuildFile; fileRef = 14958C6B19AEBC530061B14F /* signed-test-file.txt */; };
 		14958C6F19AEBC980061B14F /* test-pubkey.pem in Resources */ = {isa = PBXBuildFile; fileRef = 14958C6C19AEBC610061B14F /* test-pubkey.pem */; };
 		1EAA4C8B2132C7BF00604473 /* ReleaseNotesColorStyle.css in Resources */ = {isa = PBXBuildFile; fileRef = 1EAA4C8A2132C7BF00604473 /* ReleaseNotesColorStyle.css */; };
+		72FE54452E56A14100227A99 /* ReleaseNotesSearch.js in Resources */ = {isa = PBXBuildFile; fileRef = 72FE54422E56A14100227A99 /* ReleaseNotesSearch.js */; };
+		72FE54462E56A14100227A99 /* ReleaseNotesStyle.js in Resources */ = {isa = PBXBuildFile; fileRef = 72FE54432E56A14100227A99 /* ReleaseNotesStyle.js */; };
+		72FE54472E56A14100227A99 /* ReleaseNotesInstalledVersion.js in Resources */ = {isa = PBXBuildFile; fileRef = 72FE54442E56A14100227A99 /* ReleaseNotesInstalledVersion.js */; };
 		3772FEA913DE0B6B00F79537 /* SUVersionDisplayProtocol.h in Headers */ = {isa = PBXBuildFile; fileRef = 3772FEA813DE0B6B00F79537 /* SUVersionDisplayProtocol.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		55C14F06136EF6DB00649790 /* SULog.h in Headers */ = {isa = PBXBuildFile; fileRef = 55C14F04136EF6DB00649790 /* SULog.h */; };
 		55C14F07136EF6DB00649790 /* SULog.m in Sources */ = {isa = PBXBuildFile; fileRef = 55C14F05136EF6DB00649790 /* SULog.m */; };
@@ -939,6 +942,9 @@
 		14958C6C19AEBC610061B14F /* test-pubkey.pem */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = "test-pubkey.pem"; sourceTree = "<group>"; };
 		149B78631B7D3A0C00D7D62C /* ConfigCommonCoverage.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = ConfigCommonCoverage.xcconfig; sourceTree = "<group>"; };
 		149B78641B7D3A4800D7D62C /* ConfigUnitTestCoverage.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = ConfigUnitTestCoverage.xcconfig; sourceTree = "<group>"; };
+		72FE54422E56A14100227A99 /* ReleaseNotesSearch.js */ = {isa = PBXFileReference; lastKnownFileType = text; path = ReleaseNotesSearch.js; sourceTree = "<group>"; };
+		72FE54432E56A14100227A99 /* ReleaseNotesStyle.js */ = {isa = PBXFileReference; lastKnownFileType = text; path = ReleaseNotesStyle.js; sourceTree = "<group>"; };
+		72FE54442E56A14100227A99 /* ReleaseNotesInstalledVersion.js */ = {isa = PBXFileReference; lastKnownFileType = text; path = ReleaseNotesInstalledVersion.js; sourceTree = "<group>"; };
 		1EAA4C8A2132C7BF00604473 /* ReleaseNotesColorStyle.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = ReleaseNotesColorStyle.css; sourceTree = "<group>"; };
 		3772FEA813DE0B6B00F79537 /* SUVersionDisplayProtocol.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SUVersionDisplayProtocol.h; sourceTree = "<group>"; };
 		37A5F28528E9219000891504 /* zh_HK */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = zh_HK; path = zh_HK.lproj/Sparkle.strings; sourceTree = "<group>"; };
@@ -2171,6 +2177,9 @@
 				723AC00F259DBDAA00BDB4FA /* SUReleaseNotesCommon.m */,
 				723ABFC2259D4CB300BDB4FA /* SUWKWebView.h */,
 				723ABFC3259D4CB300BDB4FA /* SUWKWebView.m */,
+				72FE54442E56A14100227A99 /* ReleaseNotesInstalledVersion.js */,
+				72FE54432E56A14100227A99 /* ReleaseNotesStyle.js */,
+				72FE54422E56A14100227A99 /* ReleaseNotesSearch.js */,
 				723ABF2E259D062F00BDB4FA /* SULegacyWebView.h */,
 				723ABF2F259D062F00BDB4FA /* SULegacyWebView.m */,
 				7286EE5D28CEC84900163C1D /* SUTextViewReleaseNotesView.h */,
@@ -3213,7 +3222,10 @@
 			files = (
 				61AAE8280A321A7F00D8810D /* Sparkle.strings in Resources */,
 				1EAA4C8B2132C7BF00604473 /* ReleaseNotesColorStyle.css in Resources */,
-				72FE54422E56A14100227A91 /* SUUpdateAlert.xib in Resources */,
+				72FE54452E56A14100227A99 /* ReleaseNotesSearch.js in Resources */,
+				72FE54462E56A14100227A99 /* ReleaseNotesStyle.js in Resources */,
+				72FE54472E56A14100227A99 /* ReleaseNotesInstalledVersion.js in Resources */,
+		72FE54422E56A14100227A91 /* SUUpdateAlert.xib in Resources */,
 				729C51282E58015600D7365A /* SUUpdatePermissionPrompt.xib in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
