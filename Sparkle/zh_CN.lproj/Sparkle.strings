@@ -10,6 +10,9 @@
 /* No comment provided by engineer. */
 "%1$@ %2$@ is available but your macOS version is too old to install it. At least macOS %3$@ is required." = "%1$@ %2$@可供下载，但您的macOS版本因太旧而无法安装。最低版本要求为macOS %3$@。";
 
+/* Mac is too old and update requires Apple silicon Mac */
+"%1$@ %2$@ is available but this update requires a new Apple silicon Mac." = "%1$@ %2$@可供下载，但本次更新需要配备 Apple 芯片的新款 Mac。";
+
 /* No comment provided by engineer. */
 "%1$@ can’t be updated if it’s running from the location it was downloaded to." = "如果在下载位置运行此程序，则无法对%1$@进行更新。";
 
@@ -35,7 +38,7 @@
 "%@ downloaded" = "%@已下载";
 
 /* No comment provided by engineer. */
-"%@ is now updated to version %@!" = "%1$@已更新至版本%2$@!";
+"%@ is now updated to version %@!" = "%1$@已更新至版本%2$@！";
 
 /* No comment provided by engineer. */
 "%@ is now updated!" = "%@已完成更新";
@@ -57,6 +60,9 @@
 
 /* No comment provided by engineer. */
 "An error occurred while downloading the update. Please try again later." = "下载更新时出现错误，请稍后再试。";
+
+/* No comment provided by engineer. */
+"An error occurred while downloading the release notes." = "下载发行说明时出现错误。";
 
 /* No comment provided by engineer. */
 "An error occurred while extracting the archive. Please try again later." = "解压时出现错误，请稍后再试。";
@@ -158,10 +164,16 @@
 "The installation failed due to not having permission to write the new update." = "安装失败，没有权限写入更新。";
 
 /* No comment provided by engineer. */
-"The updater failed to start. Please verify you have the latest version of %@ and contact the app developer if the issue still persists. Check the Console logs for more information." = "无法启动更新程序。请验证是否有最新版本的%@，并联系App开发者如果此问题持续。请查看控制台以获得更多信息。";
+"The updater failed to start. Please verify you have the latest version of %@ and contact the app developer if the issue still persists. Check the Console logs for more information." = "无法启动更新程序。请确认您已安装最新版本的%@；如果此问题持续存在，请联系 App 开发者。请查看控制台日志以获取更多信息。";
 
 /* No comment provided by engineer. */
 "The update is improperly signed and could not be validated. Please try again later or contact the app developer." = "此更新未正确签名，无法验证其真实性。请稍后再试或联系App开发者。";
+
+/* No comment provided by engineer. */
+"The update feed is improperly signed and could not be validated. Please try again later or contact the app developer." = "更新源未正确签名，无法验证其真实性。请稍后再试或联系 App 开发者。";
+
+/* No comment provided by engineer. */
+"The release notes is improperly signed and could not be validated. Please contact the app developer for more information." = "发行说明未正确签名，无法验证其真实性。请联系 App 开发者以获取更多信息。";
 
 /* No comment provided by engineer. */
 "Unable to Check For Updates" = "无法检查更新";
@@ -192,6 +204,9 @@
 
 /* No comment provided by engineer. */
 "Your macOS version is too old" = "您的macOS版本太旧了";
+
+/* Mac is too old and update requires newer hardware */
+"Your Mac is too old" = "您的 Mac 太旧了";
 
 /* Status message shown when the user checks for updates but is already current or the feed doesn't contain any updates. */
 "You’re up to date!" = "您使用的就是最新版！";
